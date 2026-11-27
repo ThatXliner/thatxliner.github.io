@@ -331,11 +331,9 @@ const galleryPhotos = await Promise.all(
         height: 100%;
         padding: clamp(1.25rem, 3vw, 2.5rem);
     }
-    /* A neutral white mat, outside the image so its aspect ratio stays intact. */
     .viewer-frame {
         position: relative;
         flex-shrink: 0;
-        outline: clamp(6px, 1vw, 14px) solid #fff;
         cursor: grab;
         touch-action: none;
         will-change: transform;
