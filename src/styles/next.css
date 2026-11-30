@@ -1489,13 +1489,14 @@ main,
     z-index: 1;
 }
 
+/* Long enough to assemble the camera, turn it to you, go into the lens and take the picture. */
 .n-gear {
-    height: 170svh;
+    height: 400svh;
 }
 .n-gear-canvas {
     position: absolute;
-    inset: 0 0 0 28%;
-    width: 72%;
+    inset: 0;
+    width: 100%;
     height: 100%;
     opacity: 0;
     transition: opacity 1.2s var(--out);
@@ -1503,16 +1504,98 @@ main,
 .n-gear.is-loaded .n-gear-canvas {
     opacity: 1;
 }
-@media (max-width: 760px) {
-    .n-gear-canvas {
-        inset: 0 0 34% 0;
-        width: 100%;
-        height: 66%;
+
+/* Inside the lens: darkness, the aperture, and the picture it takes. */
+.n-lens {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: #000;
+    opacity: var(--dark, 0);
+    pointer-events: none;
+}
+.n-lens-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+}
+.n-iris {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: calc(var(--dark, 0) * 4 - 3);
+}
+/* Eight blades, each pushed out from the centre along its own angle; how far is the aperture. */
+.n-iris g {
+    transform: rotate(var(--phi)) translateX(42px);
+}
+.n-iris path {
+    stroke: #ffffff0f;
+    stroke-width: 0.4;
+}
+.n-iris .n-blade-edge {
+    stroke: #ffc8a033;
+    stroke-width: 0.6;
+}
+.n-lens-cap {
+    position: absolute;
+    left: var(--edge);
+    bottom: clamp(24px, 5svh, 48px);
+    display: flex;
+    gap: 14px;
+    font-size: 13px;
+    color: #f5f5f7;
+    text-shadow: 0 1px 12px #0009;
+    opacity: 0;
+}
+.n-lens-cap span + span {
+    color: #f5f5f7a6;
+}
+/* The shutter: shut, then wide open onto the frame, which develops out of the flash. */
+.n-lens[data-fired] .n-iris g {
+    animation: n-shutter 0.62s both;
+}
+.n-lens[data-fired] .n-lens-photo {
+    animation: n-develop 1.8s 0.14s both;
+}
+.n-lens[data-fired] .n-lens-cap {
+    transition: opacity 0.8s 1.1s var(--out);
+    opacity: 1;
+}
+@keyframes n-shutter {
+    0% {
+        transform: rotate(var(--phi)) translateX(42px);
+        animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6);
+    }
+    22% {
+        transform: rotate(calc(var(--phi) + 6deg)) translateX(-2px);
+        animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+    }
+    100% {
+        transform: rotate(calc(var(--phi) - 4deg)) translateX(250px);
+    }
+}
+@keyframes n-develop {
+    0% {
+        opacity: 0;
+        filter: brightness(3) saturate(0) blur(10px);
+    }
+    8% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 1;
+        filter: brightness(1) saturate(1) blur(0);
     }
 }
 .n-gear-copy {
     position: absolute;
     z-index: 1;
+    opacity: calc(1 - var(--turn, 0) * 1.5);
     left: var(--edge);
     bottom: clamp(40px, 9svh, 100px);
     max-width: 30rem;

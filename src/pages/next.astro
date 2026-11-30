@@ -33,6 +33,9 @@ const heroSources = await Promise.all(
 );
 
 // Six, not ten: the strongest of Bryan's featured frames, the R7's keeper first.
+// The frame the R7 takes at the end of the gear section; the track below opens on it.
+const lensPhoto = byTitle("Under Pressure");
+const blades = Array.from({ length: 8 }, (_, i) => i * 45);
 const track = ["Under Pressure", "Fallen Light", "Homeward", "Allegro", "Moon over the Hills", "Off Balance"].map(byTitle);
 const photoCount = photographs.length;
 
@@ -297,7 +300,27 @@ const alongTheWay = [...storyAlongTheWay, ...(usaco ? [usaco.label.replace(" —
         <!-- The camera, from the gear viewer models, assembling from an exploded view as you scroll. -->
         <section class="n-gear" data-gear data-field="0" aria-labelledby="gear-title">
             <div class="n-sticky">
-                <canvas class="n-gear-canvas" data-gear-canvas role="img" aria-label="The Canon EOS R7 with an EF 28–135mm lens, assembling from its parts"></canvas>
+                <canvas class="n-gear-canvas" data-gear-canvas role="img" aria-label="The Canon EOS R7 with an EF 28–135mm lens, assembling from its parts and turning to face you"></canvas>
+                <div class="n-lens" data-lens aria-hidden="true">
+                    <Image class="n-lens-photo" src={lensPhoto.image} alt="" widths={[960, 1600, 2400]} sizes="100vw" loading="lazy" />
+                    <svg class="n-iris" viewBox="-100 -100 200 200" preserveAspectRatio="xMidYMid slice">
+                        <defs>
+                            <linearGradient id="n-blade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="140" y2="0">
+                                <stop offset="0" stop-color="#1d1d22" />
+                                <stop offset="1" stop-color="#09090b" />
+                            </linearGradient>
+                        </defs>
+                        {
+                            blades.map((angle) => (
+                                <g style={`--phi:${angle}deg`}>
+                                    <path d="M0 -40V320H320V-260Z" fill="url(#n-blade)" />
+                                    <path class="n-blade-edge" d="M0 -40V320" />
+                                </g>
+                            ))
+                        }
+                    </svg>
+                    <p class="n-lens-cap"><span>{lensPhoto.title}</span><span>{lensPhoto.camera.replace("Canon EOS ", "")} · {lensPhoto.date}</span></p>
+                </div>
                 <div class="n-gear-copy">
                     <h2 class="n-h2" id="gear-title" data-in><span>The one</span> <span class="mute">I carry.</span></h2>
                     <p data-in style="--d:80ms">I photograph, operate cameras, and switch live productions. Then comes the editing, color grading, and sound.</p>

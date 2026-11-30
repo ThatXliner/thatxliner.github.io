@@ -18,8 +18,9 @@ interface Part {
 
 /**
  * The R7 with the adapter and the 28-135mm, the same models and studio light as
- * the gear viewer. It starts as an exploded view and locks together as you scroll:
- * body shells first, then the adapter, then the lens, its glass and baffles last.
+ * the gear viewer. It starts as an exploded view and locks together as you scroll,
+ * body shells first, then the adapter, then the lens. Then it turns to face you, you go
+ * into the lens, and the shutter takes the photograph that opens the next section.
  */
 export async function initCamera(section: HTMLElement, canvas: HTMLCanvasElement, animate: boolean) {
     const r7 = bodies.find((b) => b.id === "r7")!;
@@ -54,6 +55,7 @@ export async function initCamera(section: HTMLElement, canvas: HTMLCanvasElement
     lens.position.z = 0.53 - 0.088 + 24 / 55;
     rig.add(body, adapter, lens);
     rig.updateMatrixWorld(true);
+    const glass = new THREE.Box3().setFromObject(lens);
 
     // Every mesh becomes a part, positioned in the rig's space so it can move on its own.
     const parts: Part[] = [];
@@ -104,32 +106,46 @@ export async function initCamera(section: HTMLElement, canvas: HTMLCanvasElement
     const assembled = new THREE.Box3().setFromObject(rig);
     const centre = assembled.getCenter(new THREE.Vector3());
     rig.position.sub(centre);
+    // The middle of the front element, where the push into the lens ends.
+    const front = new THREE.Vector3((glass.min.x + glass.max.x) / 2, (glass.min.y + glass.max.y) / 2, glass.max.z).sub(centre);
     const pivot = new THREE.Group();
     scene.remove(rig);
     pivot.add(rig);
     scene.add(pivot);
 
-    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+    const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+    let W = 1, H = 1;
     function size() {
         const { width, height } = canvas.getBoundingClientRect();
         if (!width || !height) return;
+        W = width;
+        H = height;
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
     }
     size();
 
+    const lensView = section.querySelector<HTMLElement>("[data-lens]");
     const spot = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    let lastP = -1;
+    const eye = new THREE.Vector3(), aim = new THREE.Vector3(), wide = new THREE.Vector3();
+    let lastS = -1;
+    /**
+     * One scroll position, s from 0 to 1, drives the whole section:
+     * 0.05-0.35 the parts lock together, 0.3-0.5 the camera turns to face you,
+     * 0.5-0.8 you go into the lens, and past 0.82 the shutter fires.
+     */
     function render() {
         const r = section.getBoundingClientRect();
-        const pin = animate ? clamp(-r.top / Math.max(1, r.height - innerHeight)) : 1;
+        const pin = clamp(-r.top / Math.max(1, r.height - innerHeight));
         // Enter from below the fold too, so the parts are already drifting when the section pins.
-        const enter = animate ? clamp(1 - r.top / innerHeight) : 1;
-        const p = clamp(enter * 0.25 + pin * 0.95);
-        if (p === lastP) return;
-        lastP = p;
-        const together = clamp((p - 0.05) / 0.7);
+        const enter = clamp(1 - r.top / innerHeight);
+        const s = animate ? clamp(enter * 0.15 + pin * 0.85) : 0.35;
+        if (s === lastS) return;
+        lastS = s;
+        const together = clamp((s - 0.05) / 0.3);
+        const turn = animate ? smooth(clamp((s - 0.3) / 0.2)) : 0;
+        const push = clamp((s - 0.5) / 0.3) ** 2;
         for (const part of parts) {
             const t = smooth(clamp((together - part.start) / 0.45));
             const apart = 1 - t;
@@ -137,15 +153,32 @@ export async function initCamera(section: HTMLElement, canvas: HTMLCanvasElement
             part.object.position.copy(spot);
             e.set(part.spin.x * apart, part.spin.y * apart, part.spin.z * apart);
             q.setFromEuler(e);
-            part.object.quaternion.copy((part.object.userData.home ??= part.object.quaternion.clone())).premultiply(q);
+            part.object.quaternion.copy(part.object.userData.home).premultiply(q);
         }
-        // A three-quarter view, turning to show the lens and then the grip.
-        pivot.rotation.set(0.12, 0.95 - easeOut(p) * 1.35, 0);
+        // A three-quarter view that settles square-on, the lens pointing at you.
+        const toFront = 1 - smooth(clamp(s / 0.5));
+        pivot.rotation.set(0.12 * toFront, 0.95 * toFront, 0);
+
         // Wide while the parts are scattered, pushing in as they lock together.
-        const near = camera.aspect < 1 ? 12 : 8.6, far = camera.aspect < 1 ? 19 : 15;
+        const phone = camera.aspect < 1;
+        const near = phone ? 17 : 8.6, far = phone ? 27 : 15;
         const distance = far + (near - far) * smooth(together);
-        camera.position.set(0, distance * 0.13, distance);
-        camera.lookAt(0, 0, 0);
+        wide.set(0, distance * 0.13, distance);
+        // Square-on to the lens, then straight down its axis to the glass.
+        eye.set(front.x, front.y, front.z + (phone ? 9 : 5.5) * (1 - push) + 0.02);
+        camera.position.lerpVectors(wide, eye, turn);
+        aim.set(front.x * turn, front.y * turn, 0);
+        camera.lookAt(aim);
+        // Beside the copy at first: right of it on a wide screen, above it on a phone.
+        const shift = 1 - turn;
+        camera.setViewOffset(W, H, phone ? 0 : -0.14 * W * shift, phone ? 0.17 * H * shift : 0, W, H);
+
+        section.style.setProperty("--turn", turn.toFixed(3));
+        section.style.setProperty("--dark", smooth(clamp((push - 0.55) / 0.4)).toFixed(3));
+        if (lensView) {
+            if (s > 0.82) lensView.dataset.fired = "";
+            else if (s < 0.79) delete lensView.dataset.fired;
+        }
         renderer.render(scene, camera);
     }
     for (const part of parts) part.object.userData.home = part.object.quaternion.clone();
@@ -153,7 +186,7 @@ export async function initCamera(section: HTMLElement, canvas: HTMLCanvasElement
     addEventListener("scroll", () => requestAnimationFrame(render), { passive: true });
     addEventListener("resize", () => {
         size();
-        lastP = -1;
+        lastS = -1;
         render();
     });
     section.classList.add("is-loaded");
