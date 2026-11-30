@@ -36,7 +36,7 @@ async function graphql(query: string) {
 }
 
 /** Read-through file cache used in dev so we don't hammer the API on HMR. */
-async function withDevCache<T>(
+export async function withDevCache<T>(
   cacheFile: string,
   fetcher: () => Promise<T>,
 ): Promise<T> {
