@@ -14,7 +14,7 @@ import billionSite from "@/assets/room/billion-site.png";
 import quilliumSite from "@/assets/room/quillium-site.png";
 import quilliumSiteLight from "@/assets/room/quillium-site-light.png";
 import { projects } from "@/data/projects";
-import { apps } from "@/data/apps";
+import { shipped } from "@/data/apps";
 import { skills } from "@/data/skills";
 import { getAllRepositories } from "@/lib/github";
 
@@ -50,7 +50,7 @@ const room = {
         })),
     ),
     labels: {
-        projects: ["Billion", "Quillium", ...projects.map((p) => p.name), ...apps.map((a) => a.name)].slice(0, 14),
+        projects: ["Billion", "Quillium", ...projects.map((p) => p.name), ...shipped.map((a) => a.name)].slice(0, 14),
         repos: (await getAllRepositories())
             .filter((repo) => repo.isPublic)
             .sort((a, b) => b.starCount - a.starCount)

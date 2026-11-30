@@ -8,36 +8,92 @@ import easyvpn from "@/assets/apps/easyvpn.png";
 import fadaig from "@/assets/apps/fadaig.png";
 import grindion from "@/assets/apps/grindion.png";
 import hologram from "@/assets/apps/hologram.png";
+import inkbout from "@/assets/apps/inkbout.png";
+import jets from "@/assets/apps/jets.png";
 import ljv from "@/assets/apps/ljv.png";
 import nerdlens from "@/assets/apps/nerdlens.png";
 import sweepr from "@/assets/apps/sweepr.png";
 import temppromax from "@/assets/apps/temppromax.png";
 import wuzursched from "@/assets/apps/wuzursched.png";
+import youremagic from "@/assets/apps/youremagic.png";
+import zenkoverse from "@/assets/apps/zenkoverse.png";
 
-export interface App {
+interface AppDetails {
     name: string;
     tagline: string;
     /** Where it runs, in the user's terms — not the tech stack. */
     platform: string;
     language: string;
-    /**
-     * Where to try it. Omitted for hardware projects, which have nothing to
-     * open — those cards link to the source instead.
-     */
-    url?: string;
-    repo: string;
     /** Screenshot of the running app. Omitted where there's nothing to shoot. */
     image?: ImageMetadata;
     /** How to frame the screenshot when the card crops it. */
     focus?: string;
     /** Set when a thing is no longer running, e.g. "Retired". Flags the card. */
     status?: string;
+    /** Games get their own tab on The List. */
+    game?: true;
 }
 
-// Only shipped, publicly usable things live here. Developer-facing packages,
-// tools, and experiments live in data/libraries.ts. Everything listed is a
-// public repo; nothing private is surfaced, linked, or alluded to.
-export const apps: App[] = [
+/** Every app links to a public build or public source repository. */
+export type App = AppDetails & (
+    | { url: string; repo?: string }
+    | { url?: never; repo: string }
+);
+
+// End-user apps and games live here; developer-facing work lives in
+// data/libraries.ts.
+export const shipped: App[] = [
+    {
+        name: "yourEmagic",
+        game: true,
+        tagline:
+            "Invent creatures, spells, gear, and buildings in plain language, then play them at a poker table. A pixel-art card battler for friends or bots.",
+        platform: "Web",
+        language: "TypeScript",
+        url: "https://youremagic.bryanhu.com/",
+        image: youremagic,
+    },
+    {
+        name: "JETS.IO",
+        game: true,
+        tagline:
+            "Pixel-art dogfighting in one shared sky. Sprite-stacked jets, cannons that overheat, and a Cobra maneuver that makes chasers overshoot.",
+        platform: "Web",
+        language: "TypeScript",
+        url: "https://jets.bryanhu.com/",
+        image: jets,
+    },
+    {
+        name: "INKBOUT",
+        game: true,
+        tagline:
+            "A stick-figure platform fighter for up to four players, with bots, procedurally animated fighters, and a tutorial against a training dummy.",
+        platform: "Web",
+        language: "TypeScript",
+        url: "https://inkbout.bryanhu.com/",
+        image: inkbout,
+    },
+    {
+        name: "Zenkoverse: Pact",
+        game: true,
+        tagline:
+            "A dojo at dusk, drawn like a manga panel. Train one Technique, then write Pacts that sacrifice part of it to shape what it becomes.",
+        platform: "Web",
+        language: "TypeScript",
+        url: "https://zenkoverse.bryanhu.com/",
+        repo: "https://github.com/ThatXliner/zenkoverse-pact",
+        image: zenkoverse,
+    },
+    {
+        name: "Lights Out",
+        game: true,
+        tagline:
+            "A game you play with your ears. The screen stays black; you find the front door of a dark house by listening to simulated echoes.",
+        platform: "Web",
+        language: "JavaScript",
+        url: "https://lights-out.bryanhu.com/",
+        // No screenshot: the screen is black on purpose.
+    },
     {
         name: "NerdLens",
         tagline:
@@ -100,11 +156,12 @@ export const apps: App[] = [
     },
     {
         name: "Grindion",
+        game: true,
         tagline:
             "A pixel-art chain brawler on a shared board, where greed is a route: chain monsters, choose your payoff, and spend everything getting out.",
         platform: "Web",
         language: "Svelte",
-        // In progress — no public build to link yet.
+        url: "https://grindion.bryanhu.com/",
         repo: "https://github.com/ThatXliner/Grindion",
         image: grindion,
         status: "In progress",
@@ -119,16 +176,18 @@ export const apps: App[] = [
     },
     {
         name: "sweepr",
+        game: true,
         tagline:
             "Minesweeper, reimagined — the 90s classic plus a battle-royale mode and a 1v1 stamina marathon.",
         platform: "Web",
         language: "Svelte",
-        url: "https://lyners-sweepr.vercel.app",
+        url: "https://sweepr.bryanhu.com/",
         repo: "https://github.com/ThatXliner/sweepr",
         image: sweepr,
     },
     {
         name: "Chess 2",
+        game: true,
         tagline:
             "A twist on a thousand-year-old game",
         platform: "Web",
@@ -139,6 +198,7 @@ export const apps: App[] = [
     },
     {
         name: "coredumped",
+        game: true,
         tagline:
             "A roguelike that runs in a real terminal emulator in your browser, with a Lisp-scriptable dungeon.",
         platform: "Web",
@@ -202,3 +262,6 @@ export const apps: App[] = [
         status: "Retired",
     },
 ];
+
+export const apps = shipped.filter((app) => !app.game);
+export const games = shipped.filter((app) => app.game);

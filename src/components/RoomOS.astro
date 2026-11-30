@@ -2,7 +2,7 @@
 import { Icon } from "astro-icon/components";
 import { getAllRepositories, getGitHubStats } from "@/lib/github";
 import { projects } from "@/data/projects";
-import { apps } from "@/data/apps";
+import { shipped } from "@/data/apps";
 import { libraries, tools } from "@/data/libraries";
 import { skills } from "@/data/skills";
 import { resume } from "@/data/resume";
@@ -94,7 +94,7 @@ const terminalData = {
                 <nav class="finder-side" aria-label="Project folders">
                     <a href="#os-products">Products</a>
                     <a href="#os-featured">Featured</a>
-                    <a href="#os-apps">Apps</a>
+                    <a href="#os-apps">Apps &amp; games</a>
                     <a href="#os-libraries">Libraries &amp; tools</a>
                 </nav>
                 <div class="finder-main" data-scroll>
@@ -109,9 +109,9 @@ const terminalData = {
                             <li><a href={project.url}><b>{project.name}</b><span>{project.tagline}</span><i style={`--dot:${project.languageColor}`}>{project.language}</i></a></li>
                         ))}
                     </ul>
-                    <h3 id="os-apps">Apps</h3>
+                    <h3 id="os-apps">Apps &amp; games</h3>
                     <ul class="finder-list">
-                        {apps.map((app) => (
+                        {shipped.map((app) => (
                             <li><a href={app.url ?? app.repo}><b>{app.name}</b><span>{app.tagline}</span><i>{app.platform}</i></a></li>
                         ))}
                     </ul>
