@@ -1,0 +1,464 @@
+---
+import { Image, getImage } from "astro:assets";
+import type { ImageMetadata } from "astro";
+import Layout from "../layouts/Layout.astro";
+import Footer from "../components/Footer.astro";
+import PlayablePiano from "../components/PlayablePiano.astro";
+import PhoneFrame from "../components/ui/PhoneFrame.astro";
+import WindowFrame from "../components/ui/WindowFrame.astro";
+import billionBrowse from "../assets/products/billion-browse.png";
+import billionFeed from "../assets/products/billion-feed.png";
+import quillium from "../assets/products/quillium-revision.png";
+import { photographs } from "../data/photography";
+import { showcase } from "../data/showcase";
+import { highlight } from "../lib/highlight";
+import { getAllRepositories, getForkedRepositories, getGitHubStats } from "../lib/github";
+import { getMonthlyDownloads } from "../lib/pypi";
+import { instruments, streaming, getReleases } from "../data/music";
+import { resume } from "../data/resume";
+import { stops, alongTheWay as storyAlongTheWay } from "../data/story";
+import aboutPortrait from "../assets/about-portrait.jpg";
+import { serifOutline } from "../data/serif-outline";
+import "../styles/next.css";
+
+const byTitle = (title: string) => {
+    const photo = photographs.find((p) => p.title === title);
+    if (!photo) throw new Error(`No photograph titled ${title}`);
+    return photo;
+};
+
+const heroPhoto = byTitle("Rosewater");
+const heroSources = await Promise.all(
+    [1400, 2400].map(async (width) => (await getImage({ src: heroPhoto.image, width, format: "webp" })).src),
+);
+
+// Six, not ten: the strongest of Bryan's featured frames, the R7's keeper first.
+const track = ["Under Pressure", "Fallen Light", "Homeward", "Allegro", "Moon over the Hills", "Off Balance"].map(byTitle);
+const photoCount = photographs.length;
+
+// The statement, composed as lines of different sizes rather than one paragraph.
+// A run can be set in the serif, carry a hand-drawn mark that draws itself, open a
+// picture before its words, or be filled with a photograph like the name in the hero.
+type Run = {
+    text: string;
+    serif?: boolean;
+    accent?: boolean;
+    mark?: "underline" | "circle";
+    chip?: { src: ImageMetadata; position?: string };
+    fill?: ImageMetadata;
+    /** Written in, stroke by stroke, from the serif's own outlines (scripts/next/serif-outline.py). */
+    draw?: boolean;
+};
+type Line = { size: "s" | "m" | "l" | "xl"; runs: Run[] };
+const lines: Line[] = [
+    { size: "m", runs: [{ text: "I build software that makes hard things" }] },
+    { size: "xl", runs: [{ text: "easier to follow,", serif: true, mark: "underline", draw: true }] },
+    { size: "m", runs: [{ text: "publish tools other developers" }] },
+    { size: "xl", runs: [{ text: "actually", mark: "circle" }, { text: "install," }] },
+    { size: "m", runs: [{ text: "and" }, { text: "photograph whatever", chip: { src: byTitle("Gate in Fog").image } }] },
+    { size: "xl", runs: [{ text: "the light", fill: byTitle("Rosewater").image }, { text: "is doing." }] },
+    { size: "s", runs: [{ text: "Right now, that means" }] },
+    {
+        size: "l",
+        runs: [
+            { text: "Billion", accent: true, chip: { src: billionFeed, position: "50% 25%" } },
+            { text: "and" },
+            { text: "Quillium.", accent: true, chip: { src: quillium, position: "30% 40%" } },
+        ],
+    },
+];
+const drawn = (text: string) => {
+    const phrase = serifOutline.phrases[text as keyof typeof serifOutline.phrases];
+    if (!phrase) throw new Error(`No outline for "${text}"; add it to scripts/next/serif-outline.py`);
+    return phrase;
+};
+const statement = lines.flatMap((l) => l.runs.map((r) => r.text)).join(" ");
+const placedLines = await Promise.all(
+    lines.map(async (line) => ({
+        ...line,
+        runs: await Promise.all(
+            line.runs.map(async (run) => ({
+                ...run,
+                words: run.text.split(" "),
+                chipSrc: run.chip ? (await getImage({ src: run.chip.src, width: 640, format: "webp" })).src : undefined,
+                fillSrc: run.fill ? (await getImage({ src: run.fill, width: 1400, format: "webp" })).src : undefined,
+            })),
+        ),
+    })),
+);
+
+const [repositories, forks, gh, downloads] = await Promise.all([
+    getAllRepositories(),
+    getForkedRepositories(),
+    getGitHubStats(),
+    getMonthlyDownloads(showcase.flatMap((p) => (p.pypi ? [p.pypi] : []))),
+]);
+const releases = (await getReleases()).sort((a, b) => b.date.localeCompare(a.date));
+const starsOf = (name: string) => repositories.find((r) => r.name === name)?.starCount;
+const projectsShown = showcase.map((p) => ({ ...p, value: p.metric === "stars" ? starsOf(p.repo) : downloads[p.pypi!] }));
+const monthlyDownloads = Object.values(downloads).reduce((a, b) => a + b, 0);
+const totals = [
+    { value: repositories.reduce((sum, r) => sum + r.starCount, 0), label: "Stars across my repositories" },
+    ...(monthlyDownloads ? [{ value: monthlyDownloads, label: "PyPI downloads last month" }] : []),
+    { value: gh.totalContributions, label: "Contributions this year" },
+    { value: forks.length, label: "Other people’s projects I’ve patched" },
+];
+
+// Each award hangs on the stop where it happened.
+const frcReceipts = resume.frcAwards.map((a) => {
+    const [label, detail] = a.label.split(" — ");
+    return { label, detail: `${detail}, ${a.year}`, url: a.url };
+});
+const pathStops = stops.map((stop) => ({
+    ...stop,
+    receipts:
+        stop.icon === "robot"
+            ? frcReceipts
+            : stop.awards.map((award) => {
+                  // "3rd place · Congressional App Challenge" or "picoCTF · 174th of 8,747": the event leads.
+                  const [first, second] = award.split(" · ");
+                  const [label, detail] = /^\d/.test(first) ? [second, first] : [first, second];
+                  return { label, detail, url: undefined as string | undefined };
+              }),
+}));
+const usaco = resume.awards.find((a) => a.label.startsWith("USACO"));
+const alongTheWay = [...storyAlongTheWay, ...(usaco ? [usaco.label.replace(" — ", ", ")] : [])];
+---
+
+<Layout title="Bryan Hu — Developer, Photographer & Musician">
+    <header class="n-nav">
+        <a href="#top" class="n-nav-name">Bryan Hu</a>
+        <nav aria-label="Sections">
+            <a href="#work">Work</a>
+            <a href="#photographs">Photographs</a>
+            <a href="#music">Music</a>
+            <a href="#contact">Contact</a>
+            <a class="n-nav-resume" href="/resume.pdf" download="BryanHu_Resume.pdf">Résumé</a>
+        </nav>
+    </header>
+    <canvas class="n-field" data-field-canvas aria-hidden="true"></canvas>
+    <main id="top">
+        <!-- The name is cut out of a black card with a photograph behind it. Scrolling
+             falls through the stem of the H into the picture. -->
+        <section class="n-hero" data-hero data-field="0" aria-label="Bryan Hu">
+            <div class="n-sticky">
+                <canvas class="n-hero-canvas" data-hero-canvas data-src={heroSources[0]} data-src-large={heroSources[1]} aria-hidden="true"></canvas>
+                <h1 class="sr-only">Bryan Hu</h1>
+                <div class="n-hero-shade" data-hero-shade aria-hidden="true"></div>
+                <div class="n-hero-meta" data-hero-meta>
+                    <p>Developer, photographer, pianist.</p>
+                    <p class="n-scroll"><span>Scroll</span><i aria-hidden="true"></i></p>
+                </div>
+                <div class="n-hero-intro" data-hero-intro>
+                    <p class="n-hero-hello"><span><span>Hi, I’m Bryan.</span></span></p>
+                    <p class="n-hero-line"><span><span>I make things on screens</span></span><span><span>and on film.</span></span></p>
+                </div>
+                <p class="n-hero-caption" data-hero-caption>{heroPhoto.title} <span>{heroPhoto.camera}, {heroPhoto.date}</span></p>
+            </div>
+        </section>
+
+        <section class="n-statement" data-statement data-field="0.6" aria-label="About">
+            <div class="n-sticky n-statement-inner">
+            <p class="n-statement-text" aria-label={statement}>
+                {
+                    placedLines.map((line) => (
+                        <span class:list={["line", `line-${line.size}`]} data-line aria-hidden="true">
+                            <span class="line-inner">
+                                {line.runs.map((run) => (
+                                    <>
+                                        <span class:list={["run", { serif: run.serif, accent: run.accent, filled: run.fill }]} style={run.fillSrc ? `--fill:url(${run.fillSrc})` : undefined}>
+                                            {run.chipSrc && (
+                                                <span class="chip">
+                                                    <img src={run.chipSrc} alt="" style={run.chip?.position ? `object-position:${run.chip.position}` : undefined} />
+                                                </span>
+                                            )}
+                                            <span class="run-words">
+                                                {run.draw ? (
+                                                    <>
+                                                        {run.words.map((word) => <span class="w" hidden>{word}</span>)}
+                                                        <svg class="written" viewBox={`0 ${-serifOutline.ascent} ${drawn(run.text).width} ${serifOutline.ascent + serifOutline.descent}`} style={`width:${drawn(run.text).width}em;height:${serifOutline.ascent + serifOutline.descent}em;vertical-align:${-serifOutline.descent}em;--n:${drawn(run.text).glyphs.length}`}>
+                                                            {drawn(run.text).glyphs.map((d, g) => <path d={d} pathLength="1" style={`--g:${g}`} />)}
+                                                        </svg>
+                                                    </>
+                                                ) : (
+                                                    run.words.map((word, n) => <><span class="w">{word}</span>{n < run.words.length - 1 && " "}</>)
+                                                )}
+                                                {run.mark === "underline" && (
+                                                    <svg class="mark mark-under" viewBox="0 0 300 18" preserveAspectRatio="none"><path pathLength="1" d="M4 12C70 5 150 4 296 8M30 15C110 11 200 11 280 13" /></svg>
+                                                )}
+                                                {run.mark === "circle" && (
+                                                    <svg class="mark mark-circle" viewBox="0 0 200 80" preserveAspectRatio="none"><path pathLength="1" d="M150 10C110 0 30 4 10 30C-6 54 60 76 120 72C180 68 200 44 186 24C176 10 140 6 104 8" /></svg>
+                                                )}
+                                            </span>
+                                        </span>{" "}
+                                    </>
+                                ))}
+                            </span>
+                        </span>
+                    ))
+                }
+            </p>
+            </div>
+        </section>
+
+        <div id="work">
+            <section class="n-product" data-product data-field="0.35" aria-labelledby="billion-name">
+                <div class="n-sticky">
+                    <p class="n-product-ghost" aria-hidden="true" data-product-ghost>Billion</p>
+                    <div class="n-product-stage" data-product-stage>
+                        <div class="n-phones">
+                            <div data-depth="-1"><PhoneFrame src={billionBrowse} alt="Billion Browse: recent bills with plain-language titles" /></div>
+                            <div data-depth="1"><PhoneFrame src={billionFeed} alt="Billion bill summary with political perspectives and a source link" /></div>
+                        </div>
+                    </div>
+                    <div class="n-product-copy" data-product-copy>
+                        <h2 class="n-product-name" id="billion-name"><span aria-hidden="true">01</span> Billion</h2>
+                        <h3>Follow what changes.</h3>
+                        <p>Bills, executive orders, and court rulings, written so you can follow them. It started as my Congressional App Challenge entry and outgrew it.</p>
+                        <div class="n-links">
+                            <a class="n-pill" href="/products/billion">Explore Billion <span aria-hidden="true">→</span></a>
+                            <a class="n-link" href="https://www.billion-news.app/">billion-news.app <span aria-hidden="true">↗</span></a>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="n-product n-product-flip" data-product data-field="0.35" aria-labelledby="quillium-name">
+                <div class="n-sticky">
+                    <p class="n-product-ghost" aria-hidden="true" data-product-ghost>Quillium</p>
+                    <div class="n-product-stage" data-product-stage>
+                        <div class="n-window" data-depth="1">
+                            <WindowFrame src={quillium} alt="Quillium editor with alternative drafts and comments" title="A Tale of Two Cities — draft" />
+                        </div>
+                    </div>
+                    <div class="n-product-copy" data-product-copy>
+                        <h2 class="n-product-name" id="quillium-name"><span aria-hidden="true">02</span> Quillium</h2>
+                        <h3>Version control for prose.</h3>
+                        <p>Write a sentence three ways and decide later. Quillium keeps every version inside the document.</p>
+                        <div class="n-links">
+                            <a class="n-pill" href="/products/quillium">Explore Quillium <span aria-hidden="true">→</span></a>
+                            <a class="n-link" href="https://quillium.bryanhu.com/">quillium.bryanhu.com <span aria-hidden="true">↗</span></a>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="n-oss" data-field="0" aria-labelledby="oss-title">
+                <div class="n-wrap">
+                    <h2 class="n-h2" id="oss-title" data-in><span>Open source,</span> <span class="mute">by the numbers.</span></h2>
+                    <p class="n-oss-intro" data-in style="--d:80ms">Alongside the apps, I publish the tools I wish already existed. A few of them got away from me.</p>
+                    <dl class="n-stats">
+                        {
+                            totals.map((stat, i) => (
+                                <div data-in style={`--d:${i * 70}ms`}>
+                                    <dt>{stat.label}</dt>
+                                    <dd data-count={stat.value}>{stat.value.toLocaleString("en-US")}</dd>
+                                </div>
+                            ))
+                        }
+                    </dl>
+
+                    {
+                        projectsShown.map((project, i) => (
+                            <article class="n-oss-item" data-demo>
+                                <div class="n-oss-copy" data-in>
+                                    <p class="n-oss-index">{String(i + 1).padStart(2, "0")}</p>
+                                    {project.value !== undefined && (
+                                        <p class="n-oss-metric">
+                                            <span data-count={project.value}>{project.value.toLocaleString("en-US")}</span>
+                                            <small>{project.metric === "stars" ? "stars on GitHub" : "downloads last month"}</small>
+                                        </p>
+                                    )}
+                                    <h3>{project.name}</h3>
+                                    <p>{project.blurb}</p>
+                                    <a class="n-link" href={project.url}>View on GitHub <span aria-hidden="true">↗</span></a>
+                                </div>
+                                <figure class="n-code" data-in style="--d:120ms" aria-label={`${project.name}: ${project.demo.input.file} becomes ${project.demo.output.file}`}>
+                                    {[project.demo.input, project.demo.output].map((pane, side) => (
+                                        <div class:list={["n-pane", side ? "n-pane-out" : "n-pane-in"]}>
+                                            <p class="n-pane-file">{pane.file}</p>
+                                            <pre aria-hidden="true">{pane.lines.map((line, l) => <span class="ln" style={`--n:${Math.max(line.length, 1)};--l:${l}`} set:html={highlight(line, pane.lang) || " "} />)}</pre>
+                                        </div>
+                                    ))}
+                                </figure>
+                            </article>
+                        ))
+                    }
+
+                    <a class="n-oss-more" href="/thelist" data-in>
+                        <span>Everything else I’ve made</span>
+                        <span class="mute">Apps, libraries and experiments on The List</span>
+                        <b aria-hidden="true">→</b>
+                    </a>
+                </div>
+            </section>
+        </div>
+
+        <!-- The camera, from the gear viewer models, assembling from an exploded view as you scroll. -->
+        <section class="n-gear" data-gear data-field="0.5" aria-labelledby="gear-title">
+            <div class="n-sticky">
+                <canvas class="n-gear-canvas" data-gear-canvas role="img" aria-label="The Canon EOS R7 with an EF 28–135mm lens, assembling from its parts"></canvas>
+                <div class="n-gear-copy">
+                    <h2 class="n-h2" id="gear-title" data-in><span>The one</span> <span class="mute">I carry.</span></h2>
+                    <p data-in style="--d:80ms">I photograph, operate cameras, and switch live productions. Then comes the editing, color grading, and sound.</p>
+                    <p class="n-gear-spec" data-in style="--d:160ms">Canon EOS R7 · EF 28–135mm f/3.5–5.6 IS USM</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="n-photos" id="photographs" data-photos data-field="0" aria-labelledby="photos-title">
+            <div class="n-sticky">
+                <div class="n-photos-head">
+                    <h2 class="n-h2" id="photos-title"><span>Look</span> <span class="mute">closer.</span></h2>
+                    <p class="n-count" aria-hidden="true"><span data-photo-index>01</span> / {String(track.length).padStart(2, "0")}</p>
+                </div>
+                <ol class="n-track" data-track>
+                    {
+                        track.map((photo, i) => (
+                            <li class="n-frame" data-frame style={`--ar:${photo.image.width / photo.image.height}`}>
+                                <a href="/photography" class="n-frame-img" aria-label={`${photo.title}, in the photographs`}>
+                                    <Image
+                                        src={photo.image}
+                                        alt={photo.alt}
+                                        widths={[480, 800, 1200]}
+                                        sizes="(max-width: 760px) 80vw, 46vw"
+                                        loading={i < 3 ? "eager" : "lazy"}
+                                        draggable="false"
+                                    />
+                                </a>
+                                <p class="n-frame-cap">
+                                    <span>{photo.title}</span>
+                                    <span>{photo.camera.replace("Canon EOS ", "")} · {photo.date}</span>
+                                </p>
+                            </li>
+                        ))
+                    }
+                    <li class="n-frame n-frame-end">
+                        <a href="/photography">
+                            <span class="n-end-num">{photoCount}</span>
+                            <span>photographs, all of them mine. <b>See every one →</b></span>
+                        </a>
+                    </li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="n-music" id="music" data-field="0.3" aria-labelledby="music-title">
+            <div class="n-wrap">
+                <h2 class="n-h2" id="music-title" data-in><span>I also play</span> <span class="mute">when nobody’s listening.</span></h2>
+                <div class="n-instruments">
+                    {
+                        instruments.map((inst, i) => (
+                            <article data-in style={`--d:${i * 90}ms`}>
+                                <p class="n-since">
+                                    <span class="n-since-label">Playing since</span>
+                                    <span class="n-since-year">{inst.since}</span>
+                                    <span class="n-since-span">{new Date().getFullYear() - inst.since} years</span>
+                                </p>
+                                <h3>{inst.name}</h3>
+                                <p class="n-role">{inst.role}</p>
+                                <ul>{inst.awards.map((a) => <li>{a}</li>)}</ul>
+                            </article>
+                        ))
+                    }
+                </div>
+                {
+                    releases.length > 0 && (
+                        <ul class="n-releases">
+                            {releases.map((release, i) => (
+                                <li data-in style={`--d:${Math.min(i, 5) * 60}ms`}>
+                                    <a href={release.url}>
+                                        <img src={release.artwork} alt="" loading="lazy" width="600" height="600" />
+                                        <span>{release.title}</span>
+                                        <small>{release.date.slice(0, 4)}</small>
+                                    </a>
+                                </li>
+                            ))}
+                        </ul>
+                    )
+                }
+                <div class="n-links n-stream" data-in>
+                    <a class="n-pill" href={streaming.spotify}>Listen on Spotify <span aria-hidden="true">↗</span></a>
+                    <a class="n-link" href={streaming.appleMusic}>Apple Music <span aria-hidden="true">↗</span></a>
+                </div>
+            </div>
+            <PlayablePiano />
+        </section>
+
+        <section class="n-path" id="path" data-path data-field="0.2" aria-labelledby="path-title">
+            <div class="n-wrap">
+                <header class="n-path-head">
+                    <div class="n-path-portrait" data-in>
+                        <Image src={aboutPortrait} alt="Bryan Hu, smiling, in a black hoodie" widths={[480, 800, 1100]} sizes="(max-width: 760px) 70vw, 30vw" format="webp" loading="lazy" />
+                    </div>
+                    <div>
+                        <h2 class="n-h2" id="path-title" data-in><span>How I</span> <span class="mute">got here.</span></h2>
+                        <p class="n-path-lede" data-in style="--d:80ms">Music, software, and learning to build with other people. The awards are pinned to where they happened.</p>
+                    </div>
+                </header>
+
+                <ol class="n-stops" data-stops>
+                    <div class="n-thread" aria-hidden="true"><i data-thread></i></div>
+                    {
+                        pathStops.map((stop) => (
+                            <li class="n-stop" data-stop>
+                                <p class="n-stop-year">{stop.year}</p>
+                                <div class="n-badge" aria-hidden="true">
+                                    <canvas data-badge={stop.icon} data-tone="rest"></canvas>
+                                    <canvas data-badge={stop.icon} data-tone="lit"></canvas>
+                                </div>
+                                <div class="n-stop-body">
+                                    <h3>{stop.title}</h3>
+                                    <p>{stop.body}</p>
+                                    {stop.receipts.length > 0 && (
+                                        <ul class="n-receipts">
+                                            {stop.receipts.map((receipt, r) => {
+                                                const Tag = receipt.url ? "a" : "span";
+                                                return (
+                                                    <li style={`--r:${r}`}>
+                                                        <Tag class="n-receipt" href={receipt.url}>
+                                                            <b>{receipt.label}</b>
+                                                            <span>{receipt.detail}</span>
+                                                            {receipt.url && <i aria-hidden="true">↗</i>}
+                                                        </Tag>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                    )}
+                                    {stop.link && <a class="n-link" href={stop.link}>{stop.linkText} <span aria-hidden="true">→</span></a>}
+                                </div>
+                            </li>
+                        ))
+                    }
+                </ol>
+
+                <footer class="n-path-foot" data-in>
+                    <p class="mute">Along the way</p>
+                    <ul>{alongTheWay.map((item) => <li>{item}</li>)}</ul>
+                </footer>
+            </div>
+        </section>
+
+        <section class="n-close" id="contact" data-field="1" aria-labelledby="close-title">
+            <div class="n-wrap">
+                <h2 class="n-close-lead" id="close-title" data-in><span>I build things,</span> <span class="mute">then I rebuild them. Say hi.</span></h2>
+                <a class="n-email" href={`mailto:${resume.email}`} data-fit data-in>{resume.email}</a>
+                <a class="n-pill n-close-resume" href="/resume.pdf" download="BryanHu_Resume.pdf" data-in>Résumé <span aria-hidden="true">↓</span></a>
+                <nav class="n-close-links" aria-label="Elsewhere" data-in>
+                    <div>
+                        <a class="n-link" href={`https://github.com/${resume.github}`}>GitHub <span aria-hidden="true">↗</span></a>
+                        <a class="n-link" href={`https://www.linkedin.com/in/${resume.linkedin}/`}>LinkedIn <span aria-hidden="true">↗</span></a>
+                    </div>
+                    <a class="n-link" href="#top">Back to top <span aria-hidden="true">↑</span></a>
+                </nav>
+            </div>
+        </section>
+    </main>
+    <Footer />
+</Layout>
+
+<script>
+    import { initNext } from "../lib/next-motion";
+    initNext();
+</script>
