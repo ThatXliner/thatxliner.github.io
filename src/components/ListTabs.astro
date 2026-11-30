@@ -1,37 +1,29 @@
 ---
+import { apps, games } from "@/data/apps";
+import { libraries, other, tools } from "@/data/libraries";
+
 // The sections of The List are separate routes rather than a JS tab widget,
 // so each is linkable, shareable, and works with no JavaScript at all.
-interface Props {
-    active: "apps" | "libraries" | "tools" | "other";
-    appCount: number;
-    libraryCount: number;
-    toolCount: number;
-    otherCount: number;
-}
-
-const { active, appCount, libraryCount, toolCount, otherCount } = Astro.props;
-
 const tabs = [
-    { id: "apps", label: "Apps", href: "/thelist", count: appCount },
+    { id: "apps", label: "Apps", href: "/thelist", count: apps.length },
+    { id: "games", label: "Games", href: "/thelist/games", count: games.length },
     {
         id: "libraries",
         label: "Libraries",
         href: "/thelist/libraries",
-        count: libraryCount,
+        count: libraries.length,
     },
-    {
-        id: "tools",
-        label: "Tools",
-        href: "/thelist/tools",
-        count: toolCount,
-    },
-    {
-        id: "other",
-        label: "Other",
-        href: "/thelist/other",
-        count: otherCount,
-    },
+    { id: "tools", label: "Tools", href: "/thelist/tools", count: tools.length },
+    { id: "other", label: "Other", href: "/thelist/other", count: other.length },
 ] as const;
+
+export type ListTab = (typeof tabs)[number]["id"];
+
+interface Props {
+    active: ListTab;
+}
+
+const { active } = Astro.props;
 ---
 
 <div

@@ -1,0 +1,14 @@
+---
+import AppListPage from "@/components/AppListPage.astro";
+import { games } from "@/data/apps";
+---
+
+<AppListPage
+    active="games"
+    items={games}
+    title="The List — Games by Bryan Hu"
+    description="Games by Bryan Hu: card battlers, chain brawlers, battle-royale Minesweeper, a chess variant, and a terminal roguelike."
+    intro="The ones made for fun. Most run in a browser tab, a few are still being balanced, and all of them were tested far too long by me alone."
+    nextHref="/thelist/libraries"
+    nextLabel="See the libraries"
+/>
