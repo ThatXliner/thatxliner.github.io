@@ -70,7 +70,7 @@ export const photographs: Photograph[] = [
     {
         title: "Counterweight",
         alt: "On a dark stage, a dancer in a flowing white dress tilts forward on one bare foot, arms swept back and one leg extended high behind her, in black and white.",
-        date: "December 2026",
+        date: "November 2026",
         camera: "Canon EOS R7",
         featured: true,
         image: counterweight,
