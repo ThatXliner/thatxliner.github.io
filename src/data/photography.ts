@@ -14,14 +14,13 @@ import canopy from "@/assets/photography/canopy.webp";
 import catsCradle from "@/assets/photography/cats-cradle.webp";
 import counterService from "@/assets/photography/counter-service.webp";
 import counterweight from "@/assets/photography/counterweight.webp";
-import crossingLight from "@/assets/photography/crossing-light.webp";
+import crystalForest from "@/assets/photography/crystal-forest.webp";
 import cypressMoon from "@/assets/photography/cypress-moon.webp";
 import fallenCone from "@/assets/photography/fallen-cone.webp";
 import fallenLight from "@/assets/photography/fallen-light.webp";
 import findingAHold from "@/assets/photography/finding-a-hold.webp";
 import fineAdjustment from "@/assets/photography/fine-adjustment.webp";
 import firmament from "@/assets/photography/firmament.webp";
-import forestPassing from "@/assets/photography/forest-passing.webp";
 import gateInFog from "@/assets/photography/gate-in-fog.webp";
 import ghostPlay from "@/assets/photography/ghost-play.webp";
 import homeward from "@/assets/photography/homeward.webp";
@@ -36,6 +35,7 @@ import northbound from "@/assets/photography/northbound.webp";
 import offBalance from "@/assets/photography/off-balance.webp";
 import offDuty from "@/assets/photography/off-duty.webp";
 import oldLimbs from "@/assets/photography/old-limbs.webp";
+import onTheArches from "@/assets/photography/on-the-arches.webp";
 import onTheTrail from "@/assets/photography/on-the-trail.webp";
 import oneFrondInLight from "@/assets/photography/one-frond-in-light.webp";
 import openArms from "@/assets/photography/open-arms.webp";
@@ -76,12 +76,12 @@ export const photographs: Photograph[] = [
         image: counterweight,
     },
     {
-        title: "Crossing Light",
+        title: "On the Arches",
         alt: "Bright light crosses diagonal wooden beams and deep shadows in a grainy black-and-white architectural study.",
         date: "July 2026",
         camera: "Canon EOS R7",
-        featured: false,
-        image: crossingLight,
+        featured: true,
+        image: onTheArches,
     },
     {
         title: "On the Trail",
@@ -380,12 +380,12 @@ export const photographs: Photograph[] = [
         image: cagedLight,
     },
     {
-        title: "Forest, Passing",
+        title: "Crystal Forest",
         alt: "An abstract motion-blurred view of light between tree trunks",
         date: "August 2026",
         camera: "Canon EOS 40D",
-        featured: false,
-        image: forestPassing,
+        featured: true,
+        image: crystalForest,
     },
     {
         title: "Gate in Fog",
