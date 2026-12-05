@@ -80,7 +80,7 @@ export const photographs: Photograph[] = [
         alt: "Bright light crosses diagonal wooden beams and deep shadows in a grainy black-and-white architectural study.",
         date: "July 2026",
         camera: "Canon EOS R7",
-        featured: true,
+        featured: false,
         image: crossingLight,
     },
     {
@@ -96,7 +96,7 @@ export const photographs: Photograph[] = [
         alt: "Football players become pale overlapping streaks under stadium lights.",
         date: "October 2026",
         camera: "Canon EOS R7",
-        featured: true,
+        featured: false,
         image: ghostPlay,
     },
     {
@@ -160,7 +160,7 @@ export const photographs: Photograph[] = [
         alt: "Seen from below, a climber stretches an arm upward beside sunlit leaves.",
         date: "August 2026",
         camera: "Canon EOS 40D",
-        featured: true,
+        featured: false,
         image: reach,
     },
     {
@@ -224,7 +224,7 @@ export const photographs: Photograph[] = [
         alt: "A back-facing figure stands in foamy surf as wind lifts their hair.",
         date: "August 2026",
         camera: "Canon EOS R7",
-        featured: true,
+        featured: false,
         image: atTheWaterline,
     },
     {
@@ -376,7 +376,7 @@ export const photographs: Photograph[] = [
         alt: "A glowing bulb enclosed by a black wire shade",
         date: "November 2025",
         camera: "Canon EOS 40D",
-        featured: false,
+        featured: true,
         image: cagedLight,
     },
     {
@@ -384,7 +384,7 @@ export const photographs: Photograph[] = [
         alt: "An abstract motion-blurred view of light between tree trunks",
         date: "August 2026",
         camera: "Canon EOS 40D",
-        featured: true,
+        featured: false,
         image: forestPassing,
     },
     {
@@ -400,7 +400,7 @@ export const photographs: Photograph[] = [
         alt: "A San Francisco street framed by a dark bus window",
         date: "August 2026",
         camera: "Canon EOS 40D",
-        featured: false,
+        featured: true,
         image: throughTheWindow,
     },
     {
@@ -448,7 +448,7 @@ export const photographs: Photograph[] = [
         alt: "An orange historic streetcar waiting on Market Street",
         date: "July 2026",
         camera: "Canon EOS R7",
-        featured: false,
+        featured: true,
         image: marketStreet,
     },
     {
@@ -456,7 +456,7 @@ export const photographs: Photograph[] = [
         alt: "Diners gathered beneath red pendant lights at a food counter",
         date: "July 2026",
         camera: "Canon EOS R7",
-        featured: false,
+        featured: true,
         image: counterService,
     },
     {
