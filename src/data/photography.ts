@@ -80,7 +80,7 @@ export const photographs: Photograph[] = [
         alt: "Bright light crosses diagonal wooden beams and deep shadows in a grainy black-and-white architectural study.",
         date: "July 2026",
         camera: "Canon EOS R7",
-        featured: false,
+        featured: true,
         image: crossingLight,
     },
     {
@@ -96,7 +96,7 @@ export const photographs: Photograph[] = [
         alt: "Football players become pale overlapping streaks under stadium lights.",
         date: "October 2026",
         camera: "Canon EOS R7",
-        featured: false,
+        featured: true,
         image: ghostPlay,
     },
     {
@@ -120,7 +120,7 @@ export const photographs: Photograph[] = [
         alt: "White string forms a web between two open hands.",
         date: "August 2026",
         camera: "Canon EOS 40D",
-        featured: false,
+        featured: true,
         image: catsCradle,
     },
     {
@@ -208,7 +208,7 @@ export const photographs: Photograph[] = [
         alt: "A tall cross rises above a black iron fence beneath a gray sky.",
         date: "August 2026",
         camera: "Canon EOS R7",
-        featured: true,
+        featured: false,
         image: aboveTheFence,
     },
     {
@@ -224,7 +224,7 @@ export const photographs: Photograph[] = [
         alt: "A back-facing figure stands in foamy surf as wind lifts their hair.",
         date: "August 2026",
         camera: "Canon EOS R7",
-        featured: false,
+        featured: true,
         image: atTheWaterline,
     },
     {
@@ -272,7 +272,7 @@ export const photographs: Photograph[] = [
         alt: "The moon and two glowing streetlights rise above rooftops at blue hour.",
         date: "September 2026",
         camera: "Canon EOS R7",
-        featured: true,
+        featured: false,
         image: twoKindsOfLight,
     },
     {
@@ -304,7 +304,7 @@ export const photographs: Photograph[] = [
         alt: "Two color-guard performers bend beneath sweeping yellow flags.",
         date: "October 2026",
         camera: "Canon EOS R7",
-        featured: false,
+        featured: true,
         image: yellowArc,
     },
     {
@@ -392,7 +392,7 @@ export const photographs: Photograph[] = [
         alt: "The Golden Gate Bridge disappearing into fog, seen from a bus",
         date: "August 2026",
         camera: "Canon EOS 40D",
-        featured: true,
+        featured: false,
         image: gateInFog,
     },
     {
@@ -408,7 +408,7 @@ export const photographs: Photograph[] = [
         alt: "A full moon rising above dark rolling hills and a row of houses",
         date: "December 2025",
         camera: "Canon EOS 40D",
-        featured: true,
+        featured: false,
         image: moonOverTheHills,
     },
     {
@@ -424,7 +424,7 @@ export const photographs: Photograph[] = [
         alt: "A vivid pink and orange sunset reflected across a lake, framed by silhouetted trees",
         date: "July 2026",
         camera: "Canon EOS R7",
-        featured: true,
+        featured: false,
         image: rosewater,
     },
     {
@@ -432,7 +432,7 @@ export const photographs: Photograph[] = [
         alt: "A lone figure walking along a dark hillside beneath a glowing pink and violet sunset",
         date: "July 2026",
         camera: "Canon EOS R7",
-        featured: true,
+        featured: false,
         image: homeward,
     },
     {
@@ -480,7 +480,7 @@ export const photographs: Photograph[] = [
         alt: "Railway tracks converging toward the horizon between two platforms",
         date: "July 2026",
         camera: "Canon EOS R7",
-        featured: true,
+        featured: false,
         image: northbound,
     },
     {
@@ -496,7 +496,7 @@ export const photographs: Photograph[] = [
         alt: "A snowy mountain road curving toward an orange sunset between bare trees",
         date: "January 2026",
         camera: "Canon EOS 40D",
-        featured: true,
+        featured: false,
         image: roadToSunset,
     },
 ];
