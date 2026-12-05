@@ -13,6 +13,7 @@ import cagedLight from "@/assets/photography/caged-light.webp";
 import canopy from "@/assets/photography/canopy.webp";
 import catsCradle from "@/assets/photography/cats-cradle.webp";
 import counterService from "@/assets/photography/counter-service.webp";
+import counterweight from "@/assets/photography/counterweight.webp";
 import crossingLight from "@/assets/photography/crossing-light.webp";
 import cypressMoon from "@/assets/photography/cypress-moon.webp";
 import fallenCone from "@/assets/photography/fallen-cone.webp";
@@ -66,6 +67,14 @@ export interface Photograph {
 }
 
 export const photographs: Photograph[] = [
+    {
+        title: "Counterweight",
+        alt: "On a dark stage, a dancer in a flowing white dress tilts forward on one bare foot, arms swept back and one leg extended high behind her, in black and white.",
+        date: "December 2026",
+        camera: "Canon EOS R7",
+        featured: true,
+        image: counterweight,
+    },
     {
         title: "Crossing Light",
         alt: "Bright light crosses diagonal wooden beams and deep shadows in a grainy black-and-white architectural study.",
