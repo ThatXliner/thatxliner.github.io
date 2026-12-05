@@ -112,7 +112,7 @@ export const photographs: Photograph[] = [
         alt: "Motion-blurred hands play a piano, reflected in its polished black surface.",
         date: "July 2026",
         camera: "Canon EOS 40D",
-        featured: true,
+        featured: false,
         image: allegro,
     },
     {
@@ -120,7 +120,7 @@ export const photographs: Photograph[] = [
         alt: "White string forms a web between two open hands.",
         date: "August 2026",
         camera: "Canon EOS 40D",
-        featured: true,
+        featured: false,
         image: catsCradle,
     },
     {
@@ -424,7 +424,7 @@ export const photographs: Photograph[] = [
         alt: "A vivid pink and orange sunset reflected across a lake, framed by silhouetted trees",
         date: "July 2026",
         camera: "Canon EOS R7",
-        featured: false,
+        featured: true,
         image: rosewater,
     },
     {
@@ -432,7 +432,7 @@ export const photographs: Photograph[] = [
         alt: "A lone figure walking along a dark hillside beneath a glowing pink and violet sunset",
         date: "July 2026",
         camera: "Canon EOS R7",
-        featured: false,
+        featured: true,
         image: homeward,
     },
     {
