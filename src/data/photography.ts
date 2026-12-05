@@ -96,7 +96,7 @@ export const photographs: Photograph[] = [
         alt: "Football players become pale overlapping streaks under stadium lights.",
         date: "October 2026",
         camera: "Canon EOS R7",
-        featured: false,
+        featured: true,
         image: ghostPlay,
     },
     {
@@ -304,7 +304,7 @@ export const photographs: Photograph[] = [
         alt: "Two color-guard performers bend beneath sweeping yellow flags.",
         date: "October 2026",
         camera: "Canon EOS R7",
-        featured: true,
+        featured: false,
         image: yellowArc,
     },
     {
