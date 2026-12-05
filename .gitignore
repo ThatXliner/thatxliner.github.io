@@ -29,3 +29,6 @@ output/
 
 # jetbrains setting folder
 .idea/
+
+# Python bytecode
+__pycache__/
