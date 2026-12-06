@@ -24,9 +24,9 @@ export function getStaticPaths() {
             <div class="r7-light" aria-hidden="true"></div>
             <canvas class="r7-canvas" data-r7-canvas role="img" aria-label="My Canon EOS R7, turning to point its lens at whatever you look at"></canvas>
 
-            <p class="r7-callout" data-callout="body" style="--d:500ms"><i></i><span>EOS R7<b>32.5 MP · APS-C</b></span></p>
-            <p class="r7-callout r7-callout-low r7-callout-left" data-callout="lens" style="--d:600ms"><i></i><span>EF 28–135mm<b>f/3.5–5.6 IS USM</b></span></p>
-            <p class="r7-callout r7-callout-left" data-callout="grip" style="--d:700ms"><i></i><span>Shutter<b>anywhere</b></span></p>
+            <p class="r7-callout" data-callout="body" style="--d:500ms"><i></i><u></u><span>EOS R7<b>32.5 MP · APS-C</b></span></p>
+            <p class="r7-callout r7-callout-low r7-callout-left" data-callout="lens" style="--d:600ms"><i></i><u></u><span>EF 28–135mm<b>f/3.5–5.6 IS USM</b></span></p>
+            <p class="r7-callout r7-callout-left" data-callout="grip" style="--d:700ms"><i></i><u></u><span>Shutter<b>anywhere</b></span></p>
 
             <div class="r7-copy">
                 <h1 class="r7-hello" data-af-rest><span>Hi, I’m Bryan.</span></h1>
@@ -168,16 +168,6 @@ export function getStaticPaths() {
         font-size: 11px;
         line-height: 1.35;
         color: rgba(255, 255, 255, 0.92);
-        opacity: 0;
-        transition: opacity 0.9s var(--out) var(--d);
-    }
-    .r7:global(.is-loaded) .r7-callout {
-        opacity: 1;
-    }
-    .r7:global(.is-loaded) .r7-callout:global(.is-hidden) {
-        opacity: 0;
-        transition-delay: 0s;
-        transition-duration: 0.25s;
     }
     .r7-callout i {
         position: absolute;
@@ -188,14 +178,14 @@ export function getStaticPaths() {
         background: #fff;
         box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14);
     }
-    .r7-callout i::after {
-        content: "";
+    .r7-callout u {
         position: absolute;
-        left: 3px;
-        bottom: 3px;
+        left: 0;
+        top: -54px;
         width: 1px;
         height: 54px;
         background: linear-gradient(to top, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.12));
+        transform-origin: bottom;
     }
     .r7-callout span {
         position: absolute;
@@ -216,13 +206,48 @@ export function getStaticPaths() {
     [data-callout="grip"] b::before {
         content: "Click ";
     }
-    .r7-callout-low i::after {
-        bottom: auto;
-        top: 3px;
+    .r7-callout-low u {
+        top: 0;
+        background: linear-gradient(to bottom, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.12));
+        transform-origin: top;
     }
     .r7-callout-low span {
         bottom: auto;
         top: 42px;
+    }
+
+    /* Each label draws itself: the dot lands on the part, the rule pulls out of it, and the
+       text is written from the end of the rule. Hidden, it all goes at once. */
+    .r7-callout i {
+        transform: scale(0);
+        transition: transform 0.2s var(--out);
+    }
+    .r7-callout u {
+        transform: scaleY(0);
+        transition: transform 0.2s var(--out);
+    }
+    .r7-callout span {
+        clip-path: inset(0 100% 0 0);
+        transition: clip-path 0.2s var(--out);
+    }
+    .r7-callout-left span {
+        clip-path: inset(0 0 0 100%);
+    }
+    .r7:global(.is-loaded) .r7-callout[data-shown] i {
+        transform: none;
+        transition: transform 0.4s var(--out) var(--d);
+    }
+    .r7:global(.is-loaded) .r7-callout[data-shown] u {
+        transform: none;
+        transition: transform 0.5s cubic-bezier(0.65, 0, 0.35, 1) calc(var(--d) + 120ms);
+    }
+    .r7:global(.is-loaded) .r7-callout[data-shown] span {
+        clip-path: inset(0 0 0 0);
+        transition: clip-path 0.55s steps(18, end) calc(var(--d) + 480ms);
+    }
+    /* After the entrance, a label that comes back draws straight away. */
+    .r7:global(.is-settled) .r7-callout {
+        --d: 0ms;
     }
 
     /* Four corner brackets, the way an AF point looks through the finder. */
