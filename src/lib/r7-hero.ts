@@ -296,7 +296,7 @@ export async function initR7Hero(hero: HTMLElement, look: Look = { kind: "photo"
             rig.localToWorld(point.copy(c.anchor));
             sight.set(camera.position, toEye.copy(point).sub(camera.position).normalize());
             sight.far = point.distanceTo(camera.position) - 0.02;
-            c.el.classList.toggle("is-hidden", sight.intersectObject(c.blocker, false).length > 0);
+            c.el.toggleAttribute("data-shown", sight.intersectObject(c.blocker, false).length === 0);
         }
     }
 
@@ -358,4 +358,5 @@ export async function initR7Hero(hero: HTMLElement, look: Look = { kind: "photo"
     } else requestAnimationFrame(tick);
     frame.dataset.state = "locked";
     hero.classList.add("is-loaded");
+    setTimeout(() => hero.classList.add("is-settled"), 1800);
 }
