@@ -1490,8 +1490,9 @@ main,
 }
 
 /* Long enough to assemble the camera, turn it to you, go into the lens and take the picture. */
+/* Taller than the other pinned scenes by the hold, where the camera faces you and follows the AF frame. */
 .n-gear {
-    height: 400svh;
+    height: 440svh;
 }
 .n-gear-canvas {
     position: absolute;

@@ -1,0 +1,15 @@
+---
+import "../styles/r7-labels.css";
+
+interface Props {
+    /** The second line under "Shutter". */
+    shutter: string;
+}
+const { shutter } = Astro.props;
+---
+
+<div class="r7-labels" data-r7-labels aria-hidden="true">
+    <p class="r7-callout" data-callout="body" style="--d:500ms"><i></i><u></u><span>EOS R7<b>32.5 MP · APS-C</b></span></p>
+    <p class="r7-callout r7-callout-low r7-callout-left" data-callout="lens" style="--d:600ms"><i></i><u></u><span>EF 28–135mm<b>f/3.5–5.6 IS USM</b></span></p>
+    <p class="r7-callout r7-callout-left" data-callout="grip" style="--d:700ms"><i></i><u></u><span>Shutter<b>{shutter}</b></span></p>
+</div>

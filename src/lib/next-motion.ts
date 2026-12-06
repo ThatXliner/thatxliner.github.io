@@ -1,5 +1,5 @@
 import { initField } from "./next-field";
-import { motionEnabled } from "./motion";
+import { lifetime, motionEnabled } from "./motion";
 import { nameOutline } from "../data/name-outline";
 import { ICONS } from "./stop-icons";
 
@@ -437,6 +437,10 @@ export function initNext() {
     if (motionEnabled()) {
         demos();
         counters();
+    }
+    // A finder's AF point for the mouse: it tracks the pointer and locks onto what is under it.
+    if (motionEnabled() && matchMedia("(pointer: fine)").matches) {
+        import("./af-frame").then(({ createAfFrame }) => createAfFrame({ targets: "a, button, img, [data-af-target]", signal: lifetime() }));
     }
 
     // Scroll is never smoothed: each scene reads the real scroll position once per frame.

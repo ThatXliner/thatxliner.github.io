@@ -1,0 +1,68 @@
+/* The autofocus frame (src/lib/af-frame.ts): four corner brackets, the way an AF point
+   looks through the finder. White while it tracks, green once it has locked. */
+.af {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 60;
+    pointer-events: none;
+    --c: rgba(255, 255, 255, 0.8);
+    transition: opacity 0.25s;
+}
+.af[data-away] {
+    opacity: 0;
+}
+.af i {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border: 0 solid var(--c);
+    transition: translate 0.12s;
+}
+.af i:nth-child(1) {
+    left: 0;
+    top: 0;
+    border-width: 1.5px 0 0 1.5px;
+}
+.af i:nth-child(2) {
+    right: 0;
+    top: 0;
+    border-width: 1.5px 1.5px 0 0;
+}
+.af i:nth-child(3) {
+    left: 0;
+    bottom: 0;
+    border-width: 0 0 1.5px 1.5px;
+}
+.af i:nth-child(4) {
+    right: 0;
+    bottom: 0;
+    border-width: 0 1.5px 1.5px 0;
+}
+.af[data-state="hunting"] {
+    --c: rgba(255, 255, 255, 0.55);
+}
+.af[data-state="locked"] {
+    --c: #5ee07a;
+}
+.af[data-state="locked"] i {
+    animation: af-confirm 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes af-confirm {
+    from {
+        opacity: 0.2;
+    }
+}
+/* Half-pressed: the corners draw in a few pixels. */
+.af[data-pressed] i:nth-child(1) {
+    translate: 3px 3px;
+}
+.af[data-pressed] i:nth-child(2) {
+    translate: -3px 3px;
+}
+.af[data-pressed] i:nth-child(3) {
+    translate: 3px -3px;
+}
+.af[data-pressed] i:nth-child(4) {
+    translate: -3px -3px;
+}

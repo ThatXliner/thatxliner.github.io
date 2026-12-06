@@ -2,6 +2,9 @@ import * as THREE from "three";
 import { bodies, lenses } from "./gear/catalog";
 import { loadModelLibrary } from "./gear/models";
 import { studioEnvironment } from "./gear/studio";
+import { pinLabels, placeLabels } from "./gear/labels";
+import { afCentre } from "./af-frame";
+import { addTicker } from "./motion";
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -19,8 +22,9 @@ interface Part {
 /**
  * The R7 with the adapter and the 28-135mm, the same models and studio light as
  * the gear viewer. It starts as an exploded view and locks together as you scroll,
- * body shells first, then the adapter, then the lens. Then it turns to face you, you go
- * into the lens, and the shutter takes the photograph that opens the next section.
+ * body shells first, then the adapter, then the lens. It turns to face you and holds there
+ * for a moment, following the AF frame with its lens while labels draw onto its parts. Then
+ * you go into the lens, and the shutter takes the photograph that opens the next section.
  */
 export async function initCamera(section: HTMLElement, canvas: HTMLCanvasElement, animate: boolean) {
     const r7 = bodies.find((b) => b.id === "r7")!;
@@ -56,6 +60,7 @@ export async function initCamera(section: HTMLElement, canvas: HTMLCanvasElement
     rig.add(body, adapter, lens);
     rig.updateMatrixWorld(true);
     const glass = new THREE.Box3().setFromObject(lens);
+    const labels = pinLabels(section, rig, body, lens);
 
     // Every mesh becomes a part, positioned in the rig's space so it can move on its own.
     const parts: Part[] = [];
@@ -175,26 +180,31 @@ export async function initCamera(section: HTMLElement, canvas: HTMLCanvasElement
     size();
 
     const lensView = section.querySelector<HTMLElement>("[data-lens]");
+    function progress() {
+        const r = section.getBoundingClientRect();
+        const pin = clamp(-r.top / Math.max(1, r.height - innerHeight));
+        // Enter from below the fold too, so the parts are already drifting when the section pins.
+        const enter = clamp(1 - r.top / innerHeight);
+        return clamp(enter * 0.15 + pin * 0.85);
+    }
     const spot = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
     const eye = new THREE.Vector3(), aim = new THREE.Vector3(), wide = new THREE.Vector3();
     let lastS = -1, firedAt = -1, shutterFrame = 0;
     /**
      * One scroll position, s from 0 to 1, drives the whole section:
-     * 0.05-0.35 the parts lock together, 0.3-0.5 the camera turns to face you,
-     * 0.5-0.8 you go into the lens, and past 0.82 the shutter fires.
+     * 0.05-0.35 the parts lock together, 0.3-0.46 the camera turns to face you,
+     * 0.46-0.6 it holds and follows the AF frame, 0.6-0.86 you go into the lens,
+     * and past 0.88 the shutter fires.
      */
     function render() {
-        const r = section.getBoundingClientRect();
-        const pin = clamp(-r.top / Math.max(1, r.height - innerHeight));
-        // Enter from below the fold too, so the parts are already drifting when the section pins.
-        const enter = clamp(1 - r.top / innerHeight);
-        const s = animate ? clamp(enter * 0.15 + pin * 0.85) : 0.35;
+        const s = animate ? progress() : 0.35;
         const since = firedAt < 0 ? -1 : (performance.now() - firedAt) / 1000;
-        if (s === lastS && (since < 0 || since > OPEN + 0.1)) return;
+        const hold = animate ? smooth(clamp((s - 0.44) / 0.04)) * (1 - smooth(clamp((s - 0.58) / 0.04))) : 0;
+        if (s === lastS && hold === 0 && (since < 0 || since > OPEN + 0.1)) return;
         lastS = s;
         const together = clamp((s - 0.05) / 0.3);
-        const turn = animate ? smooth(clamp((s - 0.3) / 0.2)) : 0;
-        const push = clamp((s - 0.5) / 0.3) ** 2;
+        const turn = animate ? smooth(clamp((s - 0.3) / 0.16)) : 0;
+        const push = clamp((s - 0.6) / 0.26) ** 2;
         for (const part of parts) {
             const t = smooth(clamp((together - part.start) / 0.45));
             const apart = 1 - t;
@@ -205,8 +215,10 @@ export async function initCamera(section: HTMLElement, canvas: HTMLCanvasElement
             part.object.quaternion.copy(part.object.userData.home).premultiply(q);
         }
         // A three-quarter view that settles square-on, the lens pointing at you.
-        const toFront = 1 - smooth(clamp(s / 0.5));
+        const toFront = 1 - smooth(clamp(s / 0.46));
         pivot.rotation.set(0.12 * toFront, 0.95 * toFront, 0);
+        // In the hold the lens follows the AF frame, at most a few degrees off your axis.
+        if (hold > 0) pivot.quaternion.slerp(look, hold);
 
         // Wide while the parts are scattered, pushing in as they lock together.
         const phone = camera.aspect < 1;
@@ -225,7 +237,7 @@ export async function initCamera(section: HTMLElement, canvas: HTMLCanvasElement
         section.style.setProperty("--turn", turn.toFixed(3));
 
         // The aperture stops down as you close in, then fires once you are at the glass.
-        if (s > 0.82 && firedAt < 0) {
+        if (s > 0.88 && firedAt < 0) {
             firedAt = performance.now();
             if (lensView) lensView.dataset.fired = "";
             const tick = () => {
@@ -233,7 +245,7 @@ export async function initCamera(section: HTMLElement, canvas: HTMLCanvasElement
                 if ((performance.now() - firedAt) / 1000 <= OPEN + 0.05) shutterFrame = requestAnimationFrame(tick);
             };
             shutterFrame = requestAnimationFrame(tick);
-        } else if (s < 0.79 && firedAt >= 0) {
+        } else if (s < 0.85 && firedAt >= 0) {
             firedAt = -1;
             cancelAnimationFrame(shutterFrame);
             if (lensView) delete lensView.dataset.fired;
@@ -248,6 +260,35 @@ export async function initCamera(section: HTMLElement, canvas: HTMLCanvasElement
         const shut = firedAt >= 0 && (performance.now() - firedAt) / 1000 >= SHUT;
         rig.visible = !shut;
         renderer.render(scene, camera);
+        placeLabels(labels, rig, camera, W, H, hold > 0.6 && rig.visible);
+        if (hold > 0 && !holding) {
+            holding = true;
+            addTicker(follow);
+        }
+    }
+
+    // While the camera holds, a ticker eases the lens toward wherever the AF frame is.
+    const ndc = new THREE.Vector3(), ray = new THREE.Vector3(), target = new THREE.Vector3();
+    const look = new THREE.Quaternion(), want = new THREE.Quaternion(), helper = new THREE.Object3D();
+    let holding = false;
+    function follow(dt: number) {
+        const r = canvas.getBoundingClientRect();
+        const x = afCentre.active ? afCentre.x : r.left + W / 2;
+        const y = afCentre.active ? afCentre.y : r.top + H / 2;
+        ndc.set(((x - r.left) / W) * 2 - 1, -((y - r.top) / H) * 2 + 1, 0.5).unproject(camera);
+        ray.copy(ndc).sub(camera.position).normalize();
+        // Aim at the frame on a plane a little in front of the glass: a corner of the screen
+        // is then about 25° off the axis, enough to read as looking without losing the face.
+        const t = (front.z + 2.5 - camera.position.z) / ray.z;
+        target.copy(camera.position).addScaledVector(ray, t);
+        helper.lookAt(target);
+        want.copy(helper.quaternion);
+        look.slerp(want, 1 - Math.exp(-5 * dt));
+        lastS = -1;
+        render();
+        const s = progress();
+        holding = s > 0.43 && s < 0.63;
+        return holding;
     }
     for (const part of parts) part.object.userData.home = part.object.quaternion.clone();
     render();
@@ -258,4 +299,5 @@ export async function initCamera(section: HTMLElement, canvas: HTMLCanvasElement
         render();
     });
     section.classList.add("is-loaded");
+    setTimeout(() => section.querySelector("[data-r7-labels]")?.classList.add("is-settled"), 100);
 }
