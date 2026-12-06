@@ -1,0 +1,234 @@
+---
+import { Icon } from "astro-icon/components";
+import { getAllRepositories } from "@/lib/github";
+
+interface Props {
+    class?: string;
+}
+
+const { class: className } = Astro.props;
+const repositories = await getAllRepositories();
+
+// The ticker is ambient, so it only carries repos with a bit of traction.
+// Star totals elsewhere count every repo, so raising this doesn't quietly
+// shrink a headline figure.
+const TICKER_MIN_STARS = 2;
+
+// Starred, but not projects: the profile README and a dotfiles dump. They pass
+// the star bar on their own and would otherwise ride along forever.
+const TICKER_DENYLIST = new Set(["ThatXliner", "dotfiles"]);
+
+const ticker = repositories.filter(
+    (repo) =>
+        repo.starCount >= TICKER_MIN_STARS && !TICKER_DENYLIST.has(repo.name),
+);
+
+// Two rows travelling in opposite directions. Split by index rather than by
+// slicing halves so both rows stay populated if the repo count is odd.
+const rowA = ticker.filter((_, i) => i % 2 === 0);
+const rowB = ticker.filter((_, i) => i % 2 === 1);
+---
+
+<!-- ══ Repository ticker ════════════════════════════════════════════ -->
+<div class:list={["repository-marquee relative", className]} data-repository-marquee>
+    <div class="mx-auto mb-4 flex max-w-[1180px] justify-end px-gutter">
+        <button
+            type="button"
+            class="repository-toggle rounded-full border border-hairline px-4 py-2 text-sm text-fg-muted transition-colors hover:text-fg"
+            aria-controls="repository-rows"
+            hidden
+        >Pause repository scrolling</button>
+        <p class="repository-hint t-caption">Scroll or swipe to explore repositories.</p>
+    </div>
+    <div id="repository-rows" class="repository-rows relative flex flex-col gap-4">
+        {
+            [rowA, rowB].map((row, rowIndex) => (
+                <div
+                    class="repository-row flex gap-4 [--duration:110s] [--gap:1rem]"
+                    role="region"
+                    aria-label={`Repository row ${rowIndex + 1}`}
+                    tabindex="0"
+                >
+                    {[0, 1].map((copy) => (
+                        <div
+                            class:list={[
+                                "repository-copy flex shrink-0 justify-around gap-4",
+                                copy === 1 && "repository-duplicate",
+                                rowIndex === 1 &&
+                                    "repository-reverse",
+                            ]}
+                            aria-hidden={copy === 1 ? "true" : undefined}
+                        >
+                            {row.map((repo) => (
+                                <a
+                                    href={`https://github.com/ThatXliner/${repo.name}`}
+                                    tabindex={copy === 1 ? -1 : undefined}
+                                    aria-hidden={copy === 1 ? "true" : undefined}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="plane plane-hover flex h-[9.25rem] w-[19rem] shrink-0 flex-col p-5 text-left"
+                                >
+                                    <div class="flex items-center gap-2">
+                                        <Icon
+                                            name="octicon:repo"
+                                            class="size-3.5 shrink-0 text-fg-dim"
+                                        />
+                                        <span class="truncate text-[0.9375rem] font-semibold">
+                                            {repo.name}
+                                        </span>
+                                    </div>
+                                    <p class="t-caption mt-2 line-clamp-2 min-h-[2.5em]">
+                                        {repo.body}
+                                    </p>
+                                    <div class="mt-auto flex items-center gap-4 pt-3">
+                                        {repo.language && (
+                                            <span class="flex items-center gap-1.5 text-[0.75rem] text-fg-dim">
+                                                <span
+                                                    class="size-2 rounded-full"
+                                                    style={`background-color:${repo.languageColor || "#4d9fff"}`}
+                                                />
+                                                {repo.language}
+                                            </span>
+                                        )}
+                                        <span class="tnum flex items-center gap-1 text-[0.75rem] text-fg-dim">
+                                            <Icon
+                                                name="octicon:star-24"
+                                                class="size-3"
+                                            />
+                                            {repo.starCount}
+                                        </span>
+                                    </div>
+                                </a>
+                            ))}
+                        </div>
+                    ))}
+                </div>
+            ))
+        }
+        <!-- Edges dissolve into the page instead of being clipped. -->
+        <div
+            aria-hidden="true"
+            class="repository-edge pointer-events-none absolute inset-y-0 left-0 w-16 bg-linear-to-r from-void to-transparent sm:w-32"
+        >
+        </div>
+        <div
+            aria-hidden="true"
+            class="repository-edge pointer-events-none absolute inset-y-0 right-0 w-16 bg-linear-to-l from-void to-transparent sm:w-32"
+        >
+        </div>
+    </div>
+</div>
+
+
+<style>
+    .repository-row {
+        overflow-x: auto;
+        padding-block: 0.5rem;
+    }
+
+    .repository-row:focus-visible,
+    .repository-toggle:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: -2px;
+    }
+
+    .repository-copy > a {
+        scroll-snap-align: start;
+    }
+
+    /* Without JS or after the first touch, each original card is scrollable. */
+    .repository-marquee:is(:not([data-ready]), [data-manual]) .repository-duplicate,
+    .repository-marquee:is(:not([data-ready]), [data-manual]) .repository-edge {
+        display: none;
+    }
+
+    .repository-marquee[data-ready]:not([data-manual]) .repository-hint {
+        display: none;
+    }
+
+    .repository-marquee:is(:not([data-ready]), [data-manual]) .repository-row {
+        scroll-snap-type: x proximity;
+    }
+
+    .repository-marquee[data-ready]:not([data-manual]) .repository-row {
+        overflow-x: hidden;
+    }
+
+    .repository-marquee[data-ready]:not([data-manual]) .repository-copy {
+        animation: repository-travel var(--duration) infinite linear;
+    }
+
+    .repository-marquee[data-ready]:not([data-manual]) .repository-reverse {
+        animation-direction: reverse;
+    }
+
+    .repository-marquee[data-paused] .repository-copy,
+    .repository-rows:hover .repository-copy,
+    .repository-rows:focus-within .repository-copy {
+        animation-play-state: paused !important;
+    }
+
+    @keyframes repository-travel {
+        from { transform: translateX(0); }
+        to { transform: translateX(calc(-100% - var(--gap))); }
+    }
+
+    .repository-marquee[data-manual] .repository-toggle {
+        display: none;
+    }
+
+    /* Reduced motion responds immediately when the preference changes. */
+    @media (prefers-reduced-motion: reduce) {
+        .repository-marquee[data-ready]:not([data-manual]) .repository-row {
+            overflow-x: auto;
+            scroll-snap-type: x proximity;
+        }
+
+        .repository-marquee[data-ready]:not([data-manual]) .repository-copy {
+            animation: none;
+        }
+
+        .repository-marquee .repository-duplicate,
+        .repository-marquee .repository-edge,
+        .repository-marquee .repository-toggle {
+            display: none;
+        }
+
+        .repository-marquee[data-ready]:not([data-manual]) .repository-hint {
+            display: block;
+        }
+    }
+</style>
+
+<script>
+    const marquee = document.querySelector<HTMLElement>("[data-repository-marquee]");
+    const toggle = marquee?.querySelector<HTMLButtonElement>(".repository-toggle");
+
+    if (marquee && toggle) {
+        toggle.addEventListener("click", () => {
+            const paused = marquee.toggleAttribute("data-paused");
+            toggle.textContent = paused
+                ? "Resume repository scrolling"
+                : "Pause repository scrolling";
+        });
+        const rows = marquee.querySelector(".repository-rows");
+        rows?.addEventListener("focusin", (event) => {
+            const target = event.target;
+            if (!(target instanceof HTMLElement) || !target.matches(":focus-visible") ||
+                target.closest(".repository-duplicate")) return;
+
+            // Remove the marquee transform before bringing keyboard focus into view.
+            marquee.setAttribute("data-manual", "");
+            requestAnimationFrame(() => {
+                if (document.activeElement === target) {
+                    target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+                }
+            });
+        });
+        rows?.addEventListener("touchstart", () => {
+            marquee.setAttribute("data-manual", "");
+        }, { once: true, passive: true });
+        toggle.hidden = false;
+        marquee.setAttribute("data-ready", "");
+    }
+</script>

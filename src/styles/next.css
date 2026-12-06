@@ -821,6 +821,14 @@ html:not(.n-js) .n-code .ln {
     animation: none !important;
 }
 
+.n-oss-marquee {
+    margin: 120px 0 72px;
+}
+/* Line the pause control up with the page's own column. */
+.n-oss-marquee > div:first-child {
+    max-width: 1320px;
+    padding: 0 var(--edge);
+}
 .n-oss-more {
     display: grid;
     grid-template-columns: auto 1fr auto;

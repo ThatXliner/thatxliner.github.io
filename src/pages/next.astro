@@ -4,6 +4,7 @@ import type { ImageMetadata } from "astro";
 import Layout from "../layouts/Layout.astro";
 import Footer from "../components/Footer.astro";
 import PlayablePiano from "../components/PlayablePiano.astro";
+import RepositoryMarquee from "../components/RepositoryMarquee.astro";
 import PhoneFrame from "../components/ui/PhoneFrame.astro";
 import WindowFrame from "../components/ui/WindowFrame.astro";
 import billionBrowse from "../assets/products/billion-browse.png";
@@ -286,7 +287,11 @@ const alongTheWay = [...storyAlongTheWay, ...(usaco ? [usaco.label.replace(" —
                             </article>
                         ))
                     }
+                </div>
 
+                <RepositoryMarquee class="n-oss-marquee" />
+
+                <div class="n-wrap">
                     <a class="n-oss-more" href="/thelist" data-in>
                         <span>Everything else I’ve made</span>
                         <span class="mute">Apps, libraries and experiments on The List</span>
