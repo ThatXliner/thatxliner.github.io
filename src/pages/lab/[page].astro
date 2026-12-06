@@ -49,13 +49,9 @@ export function getStaticPaths() {
 </Layout>
 
 <script>
-    import { Color } from "three";
     import { initR7Hero } from "../../lib/r7-hero";
     const hero = document.querySelector<HTMLElement>("[data-r7]");
-    // ?look=halftone prints the camera in dots; ?ink=ff6a1f picks the ink.
-    const params = new URLSearchParams(location.search);
-    const look = params.get("look") === "halftone" ? ({ kind: "halftone", ink: new Color(`#${params.get("ink") ?? "f3efe6"}`) } as const) : ({ kind: "photo" } as const);
-    if (hero) initR7Hero(hero, look).catch((e) => console.error(e));
+    if (hero) initR7Hero(hero).catch((e) => console.error(e));
 </script>
 
 <style>
