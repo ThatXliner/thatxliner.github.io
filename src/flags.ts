@@ -26,8 +26,6 @@ function enabled(envVar: string): boolean {
 export const FEATURES = {
     /** /art — the gallery of code, photography and music. */
     art: enabled("ENABLE_ART"),
-    /** /lab/r7, the R7 hero, judged on its own before it replaces a hero on a real page. */
-    lab: enabled("ENABLE_LAB"),
     /** /room — the homepage as one continuous camera move through a 3D room. */
     room: true,
 } as const;
