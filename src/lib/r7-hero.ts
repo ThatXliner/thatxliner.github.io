@@ -14,6 +14,69 @@ interface Callout {
     blocker: THREE.Object3D;
 }
 
+/** How the camera is drawn: lit and shaded as it is, or printed as halftone dots in one ink. */
+type Look = { kind: "photo" } | { kind: "halftone"; ink: THREE.Color };
+
+/**
+ * Redraws the lit render as dots on a 45° screen, the way a print does. Each dot's area
+ * tracks the brightness under it, so midtones keep their weight instead of going grey.
+ */
+function halftonePass(source: THREE.Texture, ink: THREE.Color) {
+    const material = new THREE.ShaderMaterial({
+        transparent: true,
+        depthTest: false,
+        uniforms: {
+            source: { value: source },
+            ink: { value: ink },
+            size: { value: new THREE.Vector2(1, 1) },
+            cell: { value: 7 },
+        },
+        vertexShader: /* glsl */ `
+            varying vec2 vUv;
+            void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+        `,
+        fragmentShader: /* glsl */ `
+            uniform sampler2D source;
+            uniform vec3 ink;
+            uniform vec2 size;
+            uniform float cell;
+            varying vec2 vUv;
+            const float TURN = 0.7853982;
+            void main() {
+                vec2 px = vUv * size;
+                mat2 rot = mat2(cos(TURN), -sin(TURN), sin(TURN), cos(TURN));
+                vec2 grid = rot * px / cell;
+                vec2 centre = (floor(grid) + 0.5) * cell;
+                vec2 at = (transpose(rot) * centre) / size;
+                vec4 c = texture2D(source, at);
+                float lum = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+                // Edges print dense, the way an engraver cuts a contour: ring steps, buttons and
+                // lettering survive even where the paint around them is black.
+                vec2 o = vec2(cell * 0.6) / size;
+                float l1 = dot(texture2D(source, at + vec2(o.x, 0.0)).rgb, vec3(0.333));
+                float l2 = dot(texture2D(source, at - vec2(o.x, 0.0)).rgb, vec3(0.333));
+                float l3 = dot(texture2D(source, at + vec2(0.0, o.y)).rgb, vec3(0.333));
+                float l4 = dot(texture2D(source, at - vec2(0.0, o.y)).rgb, vec3(0.333));
+                float contour = length(vec2(l1 - l2, l3 - l4));
+                lum = max(lum, contour * 4.0);
+                // Below the floor is paper: no stray dots on the empty page.
+                float tone = smoothstep(0.015, 0.05, lum) * clamp(pow(lum, 0.5), 0.0, 1.0);
+                float radius = sqrt(tone) * 0.7;
+                float d = length(fract(grid) - 0.5);
+                float aa = fwidth(d);
+                float a = 1.0 - smoothstep(radius - aa, radius + aa, d);
+                a *= step(0.001, radius);
+                gl_FragColor = vec4(ink * a, a);
+            }
+        `,
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+    const scene = new THREE.Scene();
+    scene.add(quad);
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    return { scene, camera, material };
+}
+
 /** Exponential approach that behaves the same at 60 and 120 Hz. */
 const approach = (from: number, to: number, rate: number, dt: number) => to + (from - to) * Math.exp(-rate * dt);
 
@@ -21,7 +84,7 @@ const approach = (from: number, to: number, rate: number, dt: number) => to + (f
  * The R7 in the hero. Its lens follows what it is focused on: the pointer, or the link
  * or line of type under it, which the AF frame locks onto. Clicking takes a picture.
  */
-export async function initR7Hero(hero: HTMLElement) {
+export async function initR7Hero(hero: HTMLElement, look: Look = { kind: "photo" }) {
     const canvas = hero.querySelector<HTMLCanvasElement>("[data-r7-canvas]")!;
     const frame = hero.querySelector<HTMLElement>("[data-af]")!;
     const counter = hero.querySelector<HTMLElement>("[data-frames]")!;
@@ -34,14 +97,25 @@ export async function initR7Hero(hero: HTMLElement) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
     renderer.toneMapping = THREE.AgXToneMapping;
+    // Dots need light to exist: black metal that reads fine shaded is empty paper in print.
+    if (look.kind === "halftone") renderer.toneMappingExposure = 2.2;
     const scene = new THREE.Scene();
     scene.environment = studioEnvironment(renderer).texture;
-    scene.environmentIntensity = 0.75;
-    for (const [color, intensity, x, y, z] of [
-        ["#fff4e6", 46, -4, 4, 6],
-        ["#f4f6ff", 40, 3, 3, -5],
-        ["#ffd9c2", 26, 5, 1, 3],
-    ] as const) {
+    // Print wants hard light: a dense lit side, an empty shadow side, a rim to hold the edge.
+    const printed = look.kind === "halftone";
+    scene.environmentIntensity = printed ? 0.5 : 0.75;
+    const lights = printed
+        ? ([
+              ["#ffffff", 120, -5, 5, 6],
+              ["#ffffff", 70, 6, 3, -3],
+              ["#ffffff", 10, 2, -3, 6],
+          ] as const)
+        : ([
+              ["#fff4e6", 46, -4, 4, 6],
+              ["#f4f6ff", 40, 3, 3, -5],
+              ["#ffd9c2", 26, 5, 1, 3],
+          ] as const);
+    for (const [color, intensity, x, y, z] of lights) {
         const light = new THREE.SpotLight(color, intensity, 30, Math.PI / 3, 0.8, 2);
         light.position.set(x, y, z);
         scene.add(light, light.target);
@@ -106,6 +180,8 @@ export async function initR7Hero(hero: HTMLElement) {
     });
 
     const camera = new THREE.PerspectiveCamera(26, 1, 0.01, 100);
+    const lit = look.kind === "halftone" ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }) : null;
+    const print = lit && look.kind === "halftone" ? halftonePass(lit.texture, look.ink) : null;
     let W = 1, H = 1, phone = false;
     function size() {
         const r = canvas.getBoundingClientRect();
@@ -113,6 +189,12 @@ export async function initR7Hero(hero: HTMLElement) {
         H = r.height || 1;
         phone = W < H;
         renderer.setSize(W, H, false);
+        if (lit && print) {
+            const ratio = renderer.getPixelRatio();
+            lit.setSize(Math.round(W * ratio), Math.round(H * ratio));
+            print.material.uniforms.size.value.set(W * ratio, H * ratio);
+            print.material.uniforms.cell.value = (phone ? 4 : 5) * ratio;
+        }
         camera.aspect = W / H;
         camera.position.set(0, phone ? 1.2 : 0.9, phone ? 15 : 9.6);
         camera.lookAt(0, 0, 0);
@@ -246,7 +328,13 @@ export async function initR7Hero(hero: HTMLElement) {
         // A picture taken: the body dips a hair, the way a hand does when the shutter goes.
         kick = approach(kick, 0, 9, dt);
         pivot.position.y = -0.03 * kick;
-        renderer.render(scene, camera);
+        if (lit && print) {
+            renderer.setRenderTarget(lit);
+            renderer.clear();
+            renderer.render(scene, camera);
+            renderer.setRenderTarget(null);
+            renderer.render(print.scene, print.camera);
+        } else renderer.render(scene, camera);
         place();
         if (visible && !still) requestAnimationFrame(tick);
     }
