@@ -3,7 +3,6 @@ import type { ImageMetadata } from "astro";
 import aboveTheFence from "@/assets/photography/above-the-fence.webp";
 import afterTheGathering from "@/assets/photography/after-the-gathering.webp";
 import afternoonWall from "@/assets/photography/afternoon-wall.webp";
-import allegro from "@/assets/photography/allegro.webp";
 import atTheServiceWindow from "@/assets/photography/at-the-service-window.webp";
 import atTheWaterline from "@/assets/photography/at-the-waterline.webp";
 import beforeTheGame from "@/assets/photography/before-the-game.webp";
@@ -106,14 +105,6 @@ export const photographs: Photograph[] = [
         camera: "Canon EOS R7",
         featured: true,
         image: underPressure,
-    },
-    {
-        title: "Allegro",
-        alt: "Motion-blurred hands play a piano, reflected in its polished black surface.",
-        date: "July 2026",
-        camera: "Canon EOS 40D",
-        featured: false,
-        image: allegro,
     },
     {
         title: "Cat’s Cradle",
