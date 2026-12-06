@@ -1,7 +1,9 @@
 ---
 import Layout from "../../layouts/Layout.astro";
+import R7Labels from "../../components/R7Labels.astro";
 import { FEATURES } from "../../flags";
 import "../../styles/next.css";
+import "../../styles/af.css";
 
 export function getStaticPaths() {
     return FEATURES.lab ? [{ params: { page: "r7" } }] : [];
@@ -24,9 +26,7 @@ export function getStaticPaths() {
             <div class="r7-light" aria-hidden="true"></div>
             <canvas class="r7-canvas" data-r7-canvas role="img" aria-label="My Canon EOS R7, turning to point its lens at whatever you look at"></canvas>
 
-            <p class="r7-callout" data-callout="body" style="--d:500ms"><i></i><u></u><span>EOS R7<b>32.5 MP · APS-C</b></span></p>
-            <p class="r7-callout r7-callout-low r7-callout-left" data-callout="lens" style="--d:600ms"><i></i><u></u><span>EF 28–135mm<b>f/3.5–5.6 IS USM</b></span></p>
-            <p class="r7-callout r7-callout-left" data-callout="grip" style="--d:700ms"><i></i><u></u><span>Shutter<b>anywhere</b></span></p>
+            <R7Labels shutter="Click anywhere" />
 
             <div class="r7-copy">
                 <h1 class="r7-hello" data-af-rest><span>Hi, I’m Bryan.</span></h1>
@@ -42,7 +42,6 @@ export function getStaticPaths() {
                 <span class="r7-frames">Frames <b data-frames>0000</b></span>
             </div>
 
-            <div class="r7-af" data-af aria-hidden="true"><i></i><i></i><i></i><i></i></div>
             <div class="r7-flash" data-flash aria-hidden="true"></div>
         </section>
     </main>
@@ -157,153 +156,6 @@ export function getStaticPaths() {
         }
     }
 
-    /* Labels pinned to the camera: a dot on the part, a short rule, the name. */
-    .r7-callout {
-        position: absolute;
-        top: 0;
-        left: 0;
-        z-index: 2;
-        pointer-events: none;
-        font-family: ui-monospace, "SF Mono", Menlo, monospace;
-        font-size: 11px;
-        line-height: 1.35;
-        color: rgba(255, 255, 255, 0.92);
-    }
-    .r7-callout i {
-        position: absolute;
-        left: -3px;
-        top: -3px;
-        width: 6px;
-        height: 6px;
-        background: #fff;
-        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14);
-    }
-    .r7-callout u {
-        position: absolute;
-        left: 0;
-        top: -54px;
-        width: 1px;
-        height: 54px;
-        background: linear-gradient(to top, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.12));
-        transform-origin: bottom;
-    }
-    .r7-callout span {
-        position: absolute;
-        left: 12px;
-        bottom: 46px;
-        white-space: nowrap;
-    }
-    .r7-callout b {
-        display: block;
-        font-weight: 400;
-        color: var(--mute);
-    }
-    .r7-callout-left span {
-        left: auto;
-        right: 12px;
-        text-align: right;
-    }
-    [data-callout="grip"] b::before {
-        content: "Click ";
-    }
-    .r7-callout-low u {
-        top: 0;
-        background: linear-gradient(to bottom, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.12));
-        transform-origin: top;
-    }
-    .r7-callout-low span {
-        bottom: auto;
-        top: 42px;
-    }
-
-    /* Each label draws itself: the dot lands on the part, the rule pulls out of it, and the
-       text is written from the end of the rule. Hidden, it all goes at once. */
-    .r7-callout i {
-        transform: scale(0);
-        transition: transform 0.2s var(--out);
-    }
-    .r7-callout u {
-        transform: scaleY(0);
-        transition: transform 0.2s var(--out);
-    }
-    .r7-callout span {
-        clip-path: inset(0 100% 0 0);
-        transition: clip-path 0.2s var(--out);
-    }
-    .r7-callout-left span {
-        clip-path: inset(0 0 0 100%);
-    }
-    .r7:global(.is-loaded) .r7-callout[data-shown] i {
-        transform: none;
-        transition: transform 0.4s var(--out) var(--d);
-    }
-    .r7:global(.is-loaded) .r7-callout[data-shown] u {
-        transform: none;
-        transition: transform 0.5s cubic-bezier(0.65, 0, 0.35, 1) calc(var(--d) + 120ms);
-    }
-    .r7:global(.is-loaded) .r7-callout[data-shown] span {
-        clip-path: inset(0 0 0 0);
-        transition: clip-path 0.55s steps(18, end) calc(var(--d) + 480ms);
-    }
-    /* After the entrance, a label that comes back draws straight away. */
-    .r7:global(.is-settled) .r7-callout {
-        --d: 0ms;
-    }
-
-    /* Four corner brackets, the way an AF point looks through the finder. */
-    .r7-af {
-        position: absolute;
-        top: 0;
-        left: 0;
-        z-index: 3;
-        pointer-events: none;
-        --c: rgba(255, 255, 255, 0.8);
-        transition: --c 0.2s;
-    }
-    .r7-af i {
-        position: absolute;
-        width: 12px;
-        height: 12px;
-        border: 0 solid var(--c);
-    }
-    .r7-af i:nth-child(1) {
-        left: 0;
-        top: 0;
-        border-width: 1.5px 0 0 1.5px;
-    }
-    .r7-af i:nth-child(2) {
-        right: 0;
-        top: 0;
-        border-width: 1.5px 1.5px 0 0;
-    }
-    .r7-af i:nth-child(3) {
-        left: 0;
-        bottom: 0;
-        border-width: 0 0 1.5px 1.5px;
-    }
-    .r7-af i:nth-child(4) {
-        right: 0;
-        bottom: 0;
-        border-width: 0 1.5px 1.5px 0;
-    }
-    .r7-af[data-state="locked"] {
-        --c: #5ee07a;
-    }
-    .r7-af[data-state="locked"] i {
-        animation: r7-confirm 0.32s var(--out);
-    }
-    @keyframes r7-confirm {
-        from {
-            opacity: 0.2;
-        }
-    }
-    .r7-af[data-state="hunting"] {
-        --c: rgba(255, 255, 255, 0.55);
-    }
-    .r7:not(:global(.is-loaded)) .r7-af {
-        opacity: 0;
-    }
-
     .r7-flash {
         position: absolute;
         inset: 0;
@@ -333,14 +185,6 @@ export function getStaticPaths() {
     }
 
     @media (max-aspect-ratio: 1/1) {
-        [data-callout="lens"] {
-            display: none;
-        }
-        [data-callout="grip"] span {
-            left: 12px;
-            right: auto;
-            text-align: left;
-        }
         .r7-copy {
             max-width: none;
             right: var(--edge);
@@ -349,14 +193,10 @@ export function getStaticPaths() {
         .r7-light {
             background: radial-gradient(ellipse 60% 34% at 50% 34%, rgba(255, 255, 255, 0.08), transparent 70%);
         }
-
     }
     @media (pointer: coarse) {
         .r7 {
             cursor: auto;
-        }
-        [data-callout="grip"] b::before {
-            content: "Tap ";
         }
     }
 </style>
