@@ -3,7 +3,6 @@ import { Image, getImage } from "astro:assets";
 import type { ImageMetadata } from "astro";
 import Layout from "../layouts/Layout.astro";
 import Footer from "../components/Footer.astro";
-import R7Labels from "../components/R7Labels.astro";
 import PlayablePiano from "../components/PlayablePiano.astro";
 import PhoneFrame from "../components/ui/PhoneFrame.astro";
 import WindowFrame from "../components/ui/WindowFrame.astro";
@@ -21,7 +20,6 @@ import { stops, alongTheWay as storyAlongTheWay } from "../data/story";
 import aboutPortrait from "../assets/about-portrait.jpg";
 import { serifOutline } from "../data/serif-outline";
 import "../styles/next.css";
-import "../styles/af.css";
 
 const byTitle = (title: string) => {
     const photo = photographs.find((p) => p.title === title);
@@ -302,7 +300,6 @@ const alongTheWay = [...storyAlongTheWay, ...(usaco ? [usaco.label.replace(" —
         <section class="n-gear" data-gear data-field="0" aria-labelledby="gear-title">
             <div class="n-sticky">
                 <canvas class="n-gear-canvas" data-gear-canvas role="img" aria-label="The Canon EOS R7 with an EF 28–135mm lens, assembling from its parts and turning to face you"></canvas>
-                <R7Labels shutter="Keep scrolling" />
                 <div class="n-lens" data-lens aria-hidden="true">
                     <Image class="n-lens-photo" src={lensPhoto.image} alt="" widths={[960, 1600, 2400]} sizes="100vw" loading="lazy" />
                     <p class="n-lens-cap"><span>{lensPhoto.title}</span><span>{lensPhoto.camera.replace("Canon EOS ", "")} · {lensPhoto.date}</span></p>
