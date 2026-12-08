@@ -1,117 +1,19 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { createBillboards } from "./billboards";
-import { createCampus } from "./campus";
-import { createField } from "./field";
-import { createFlags } from "./flags";
-import { createFlock } from "./flock";
 import { loadLaptop } from "./laptop";
-import { createRoad, KEY_H, KEY_LEN, keyUnder, midiOf, skinAt } from "./road";
+import { KEY_H, KEY_LEN, keyUnder, midiOf, N_WHITE } from "./road";
 import { createScreen } from "./screen";
 import { createSound } from "./sound";
-import {
-    approach,
-    blendByChapter,
-    chapterAt,
-    chapterStart,
-    distanceAt,
-    easeOut,
-    inOut,
-    INTRO,
-    LANDING,
-    lerp,
-    OUTRO,
-    ROAD_LEN,
-    smooth,
-    span,
-    type ChapterId,
-    type Frame,
-} from "./timeline";
+import { approach, CHAPTER_LEN, chapterStart, DIVE_SHARE, easeOut, HOME, inOut, INTRO, lerp, placeAt, progressAt, smooth, span, type ChapterId, type Frame } from "./timeline";
+import { createWorlds, RIDE, type World } from "./world";
 
-/** The air in each chapter: sky and fog, the key light and the rim light. */
-interface Air {
-    sky: THREE.Color;
-    near: number;
-    far: number;
-    key: THREE.Color;
-    keyI: number;
-    rim: THREE.Color;
-    rimI: number;
-    fill: number;
-    /** How much the surroundings reflect: glossy keys mirror the room, so dark chapters need it low. */
-    env: number;
-    exposure: number;
-}
-const air = (sky: number, near: number, far: number, key: number, keyI: number, rim: number, rimI: number, fill: number, env: number, exposure = 1.05): Air => ({
-    sky: new THREE.Color(sky),
-    near,
-    far,
-    key: new THREE.Color(key),
-    keyI,
-    rim: new THREE.Color(rim),
-    rimI,
-    fill,
-    env,
-    exposure,
-});
-const AIR: Record<ChapterId, Air> = {
-    music: air(0x07080a, 2.5, 22, 0xfff1dc, 2.6, 0x8fb4ff, 0.9, 0.35, 0.6),
-    code: air(0x06080f, 2, 20, 0xcfd8ff, 1.5, 0x7a8cff, 1.3, 0.25, 0.12),
-    school: air(0x0a0e1c, 3, 24, 0xffd2a6, 1.8, 0x6d8cff, 1.3, 0.3, 0.12),
-    club: air(0x0d0b16, 3, 26, 0xffe6c7, 1.6, 0xc49bff, 1.1, 0.3, 0.12),
-    robot: air(0x0b0e13, 4, 30, 0xffffff, 2.2, 0x9fc6ff, 1.2, 0.4, 0.2, 1.1),
-    billion: air(0x05060b, 3, 24, 0xdfe6ff, 1.2, 0x5c7cff, 1.4, 0.2, 0.08),
-    ctf: air(0x010201, 0.8, 11, 0x2a3a2e, 0.2, 0x3dff8f, 0.35, 0.03, 0.01, 1),
-    home: air(0x2a1a30, 3, 32, 0xffb896, 2.6, 0xc9a2ff, 1.1, 0.5, 0.5, 1.1),
-};
-const mixAir = (a: Air, b: Air, t: number): Air => ({
-    sky: a.sky.clone().lerp(b.sky, t),
-    near: lerp(a.near, b.near, t),
-    far: lerp(a.far, b.far, t),
-    key: a.key.clone().lerp(b.key, t),
-    keyI: lerp(a.keyI, b.keyI, t),
-    rim: a.rim.clone().lerp(b.rim, t),
-    rimI: lerp(a.rimI, b.rimI, t),
-    fill: lerp(a.fill, b.fill, t),
-    env: lerp(a.env, b.env, t),
-    exposure: lerp(a.exposure, b.exposure, t),
-});
-
-/** Where the camera rides behind the laptop in each chapter. */
-interface Ride {
-    back: number;
-    up: number;
-    ahead: number;
-    fov: number;
-    hover: number;
-}
-const RIDE: Record<ChapterId, Ride> = {
-    music: { back: 0.62, up: 0.1, ahead: 1.6, fov: 38, hover: 0.11 },
-    code: { back: 0.62, up: 0.11, ahead: 1.6, fov: 40, hover: 0.11 },
-    school: { back: 0.74, up: 0.13, ahead: 1.8, fov: 44, hover: 0.13 },
-    club: { back: 1.2, up: 0.3, ahead: 2.2, fov: 44, hover: 0.15 },
-    robot: { back: 0.95, up: 0.16, ahead: 2, fov: 44, hover: 0.18 },
-    billion: { back: 0.85, up: 0.14, ahead: 2, fov: 42, hover: 0.14 },
-    ctf: { back: 0.58, up: 0.09, ahead: 1.5, fov: 38, hover: 0.1 },
-    home: { back: 0.7, up: 0.18, ahead: 1.6, fov: 38, hover: 0.11 },
-};
-const mixRide = (a: Ride, b: Ride, t: number): Ride => ({
-    back: lerp(a.back, b.back, t),
-    up: lerp(a.up, b.up, t),
-    ahead: lerp(a.ahead, b.ahead, t),
-    fov: lerp(a.fov, b.fov, t),
-    hover: lerp(a.hover, b.hover, t),
-});
-
-const FLIGHT = 1 - INTRO - OUTRO;
-/** Scroll smoothing: stiffness, and the damping that makes it critical (no overshoot). */
+/** Scroll smoothing: a critically damped spring, so each wheel notch changes acceleration, not speed. */
 const SPRING = 42;
 const DAMPING = 2 * Math.sqrt(SPRING);
-const CRUISE = LANDING - 30;
-/** Scroll progress at which the laptop is `d` metres down the road, while cruising. */
-const progressAt = (d: number) => INTRO + (Math.min(d, CRUISE) / CRUISE) * FLIGHT;
-/** The last stretch of scroll: into the screen, then the photo. */
-const DIVE = [INTRO + FLIGHT + OUTRO * 0.5, INTRO + FLIGHT + OUTRO * 0.88] as const;
+/** The last part of each dive, over which the next world fades up over the screen filling the frame. */
+const HANDOFF = [0.78, 1] as const;
+/** How far back the open display leans, so the dive meets it square on. */
+const SCREEN_LEAN = 0.35;
 
 const loadImage = (src: string) =>
     new Promise<HTMLImageElement>((resolve, reject) => {
@@ -121,6 +23,29 @@ const loadImage = (src: string) =>
         img.onerror = () => reject(new Error(`Couldn't load ${src}`));
         img.src = src;
     });
+
+/** Draws a render target over the frame, tone-mapped like a normal render, at some opacity. */
+function createOverlay(texture: THREE.Texture) {
+    const material = new THREE.ShaderMaterial({
+        uniforms: { map: { value: texture }, opacity: { value: 0 } },
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+        fragmentShader: /* glsl */ `
+            uniform sampler2D map;
+            uniform float opacity;
+            varying vec2 vUv;
+            void main() {
+                gl_FragColor = vec4(texture2D(map, vUv).rgb, opacity);
+                #include <tonemapping_fragment>
+                #include <colorspace_fragment>
+            }`,
+    });
+    const scene = new THREE.Scene();
+    scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
+    return { scene, camera: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), material };
+}
 
 export async function initFlight(root: HTMLElement) {
     const canvas = root.querySelector<HTMLCanvasElement>("[data-world]")!;
@@ -146,66 +71,51 @@ export async function initFlight(root: HTMLElement) {
     renderer.toneMapping = THREE.AgXToneMapping;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color();
-    scene.fog = new THREE.Fog(0x000000, 2, 22);
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.6;
+    const environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
     const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 60);
-
-    const fill = new THREE.HemisphereLight(0xbfd0ff, 0x0a0806, 0.35);
-    const key = new THREE.DirectionalLight(0xffffff, 2.6);
-    key.castShadow = true;
-    key.shadow.mapSize.setScalar(coarse ? 1024 : 2048);
-    Object.assign(key.shadow.camera, { left: -0.7, right: 0.7, top: 0.7, bottom: -0.7, near: 0.1, far: 5 });
-    key.shadow.bias = -0.0004;
-    key.shadow.normalBias = 0.01;
-    const rim = new THREE.DirectionalLight(0xffffff, 1);
-    const glow = new THREE.PointLight(0x9fc0ff, 0, 0.9, 2);
-    scene.add(fill, key, key.target, rim, rim.target, glow);
+    const portalCamera = new THREE.PerspectiveCamera(38, 1, 0.01, 60);
+    const portal = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    // A render target's rows run bottom-up; the display's UVs expect an image top-down.
+    portal.texture.repeat.set(1, -1);
+    portal.texture.offset.set(0, 1);
+    const overlay = createOverlay(portal.texture);
 
     // Load everything before the first frame, with the progress on the hero card.
     let modelShare = 0;
     let imagesDone = 0;
     const billionSources = billionScreens.split("|");
-    const report = () => bar.style.setProperty("--done", String(modelShare * 0.8 + (imagesDone / (billionSources.length + 2)) * 0.2));
+    const report = () => bar.style.setProperty("--done", String(modelShare * 0.8 + (imagesDone / 2) * 0.2));
     const counted = <T,>(promise: Promise<T>) => promise.then((v) => (imagesDone++, report(), v));
-    let parts;
+    let loaded;
     try {
         const [billionImage, homeImage] = await Promise.all([counted(loadImage(billion)), counted(loadImage(photo))]);
         const screen = createScreen({ billion: billionImage, home: homeImage });
-        const [laptop, billboards] = await Promise.all([
-            loadLaptop(model, screen.texture, (f) => ((modelShare = f), report())),
-            counted(createBillboards(scene, billionSources)),
-        ]);
-        parts = { screen, laptop, billboards };
+        const laptop = await loadLaptop(model, screen.texture, (f) => ((modelShare = f), report()));
+        const worlds = await createWorlds(renderer, laptop, billionSources, environment, coarse ? 1024 : 2048);
+        loaded = { screen, laptop, worlds };
     } catch (error) {
         console.error(error);
         root.classList.add("is-static");
         return;
     }
-    const { screen, laptop, billboards } = parts;
-    scene.add(laptop.root);
-    const road = createRoad(scene, renderer);
-    const campus = createCampus(scene);
-    const flock = createFlock(scene, laptop);
-    const field = createField(scene);
-    const flags = createFlags(scene);
+    const { screen, laptop, worlds } = loaded;
+    const display = laptop.display.material as THREE.MeshBasicMaterial;
+    const glow = new THREE.PointLight(0x9fc0ff, 0, 0.9, 2);
+    glow.position.set(0, 0.12, 0.12);
+    laptop.root.add(glow);
     const sound = createSound();
+    const events = { join: (i: number) => sound.join(i), capture: (i: number) => sound.capture(i) };
+    const quiet = { join: () => {}, capture: () => {} };
 
     // ---- input ----
     const steer = { pointer: 0, keys: 0, touching: false };
     addEventListener("pointermove", (e) => {
-        if (e.pointerType === "mouse") steer.pointer = (e.clientX / innerWidth) * 2 - 1;
-        else if (steer.touching) steer.pointer = (e.clientX / innerWidth) * 2 - 1;
+        if (e.pointerType === "mouse" || steer.touching) steer.pointer = (e.clientX / innerWidth) * 2 - 1;
     });
     addEventListener("pointerdown", (e) => {
-        if (e.pointerType !== "mouse") {
-            steer.touching = true;
-            steer.pointer = (e.clientX / innerWidth) * 2 - 1;
-        }
+        if (e.pointerType === "mouse") return;
+        steer.touching = true;
+        steer.pointer = (e.clientX / innerWidth) * 2 - 1;
     });
     const release = () => (steer.touching = false);
     addEventListener("pointerup", release);
@@ -240,13 +150,15 @@ export async function initFlight(root: HTMLElement) {
     for (const button of rail) {
         button.addEventListener("click", () => {
             const target = button.dataset.goto!;
-            goTo(target === "top" ? 0 : target === "end" ? 1 : progressAt(chapterStart(target as ChapterId) + 10));
+            goTo(target === "top" ? 0 : target === "end" ? 1 : progressAt(target as ChapterId));
         });
     }
 
     function resize() {
         renderer.setSize(innerWidth, innerHeight, false);
-        camera.aspect = innerWidth / innerHeight;
+        camera.aspect = portalCamera.aspect = innerWidth / innerHeight;
+        // The world through the screen only ever fills the frame as it fades out; half resolution is enough.
+        portal.setSize(Math.ceil(renderer.domElement.width / 2), Math.ceil(renderer.domElement.height / 2));
     }
     addEventListener("resize", resize);
     resize();
@@ -254,38 +166,52 @@ export async function initFlight(root: HTMLElement) {
     // ---- the frame ----
     const laptopPos = new THREE.Vector3();
     const frame: Frame = { p: 0, d: 0, t: 0, dt: 0, speed: 0, laptop: laptopPos, vx: 0, still: false };
-    const camPos = new THREE.Vector3();
-    const camLook = new THREE.Vector3();
+    const nextFrame: Frame = { ...frame, laptop: new THREE.Vector3() };
     const pianoPos = new THREE.Vector3();
     const pianoLook = new THREE.Vector3();
     const ridePos = new THREE.Vector3();
     const rideLook = new THREE.Vector3();
     const screenPos = new THREE.Vector3();
-    const screenNormal = new THREE.Vector3();
+    const toCamera = new THREE.Vector3();
     const screenBox = new THREE.Box3();
-    const v = new THREE.Vector3();
     let p = scrollP();
     let pv = 0;
-    let paintTick = 0;
-    let camX = 0;
-    let first2 = true;
     let x = 0;
+    let camX = 0;
     let first = true;
     let lastD = 0;
+    let lastIndex = -1;
     let lastKey = -1;
     let lastLine = -1;
+    let paintTick = 0;
     let shot = false;
     let last = performance.now();
     let raf = 0;
-    const timer = { t: 0 };
+    let t = 0;
+
+    /** The camera riding with a laptop at `at` in world `id`, `c` of the way down its road. */
+    function ride(id: ChapterId, at: THREE.Vector3, narrow: number, c: number, pos: THREE.Vector3, look: THREE.Vector3) {
+        const r = RIDE[id];
+        const up = (r.up + r.rise * c) * narrow;
+        pos.set(camX * 0.7 + r.side * narrow, at.y + up, at.z + r.back * narrow);
+        // The higher the camera, the more it looks down at the laptop rather than past it.
+        look.set(camX * 0.5, at.y - 0.02 - Math.max(0, up - 0.15) * 0.35, at.z - r.ahead);
+        return r.fov + (narrow > 1 ? 14 : 0);
+    }
+
+    /** Render a world with the laptop in it. */
+    function draw(world: World, cam: THREE.Camera, target: THREE.WebGLRenderTarget | null) {
+        world.scene.add(laptop.root);
+        renderer.toneMappingExposure = world.air.exposure;
+        renderer.setRenderTarget(target);
+        renderer.render(world.scene, cam);
+    }
 
     function render(now: number) {
         const dt = Math.min((now - last) / 1000, 1 / 20);
         last = now;
-        timer.t += dt;
+        t += dt;
         const still = reduced.matches;
-        // A critically damped spring rather than an exponential chase: each wheel notch changes the
-        // acceleration, not the speed, so the flight never lurches between notches.
         if (forced !== null || still) {
             p = scrollP();
             pv = 0;
@@ -293,108 +219,117 @@ export async function initFlight(root: HTMLElement) {
             pv += (SPRING * (scrollP() - p) - DAMPING * pv) * dt;
             p += pv * dt;
         }
-        const d = distanceAt(p);
-        const speed = Math.abs(d - lastD) / Math.max(dt, 1e-3);
+        const place = placeAt(p);
+        const { id, index, d, u, dive } = place;
+        const world = worlds[index];
+        // Coming out of a screen jumps d to the next world's start; that isn't speed.
+        const speed = index === lastIndex ? Math.abs(d - lastD) / Math.max(dt, 1e-3) : 0;
         lastD = d;
-        Object.assign(frame, { p, d, t: timer.t, dt, speed, still });
+        if (index !== lastIndex) lastLine = -1;
+        lastIndex = index;
+        Object.assign(frame, { p, d, t, dt, speed, still });
 
         // The opening, scrubbed by scroll: lid up, lift off, keys stretch into the road, camera drops behind.
-        const open = easeOut(span(p, 0.012, 0.05));
-        const lift = inOut(span(p, 0.034, 0.072));
-        const stretch = span(p, 0.045, INTRO + 0.012);
-        const chase = inOut(span(p, 0.042, INTRO + 0.008));
-        const len = KEY_LEN * Math.pow(ROAD_LEN / KEY_LEN, Math.pow(stretch, 1.6));
-        const land = smooth(span(d, LANDING - 16, LANDING));
-        const dive = inOut(span(p, DIVE[0], DIVE[1]));
+        const open = easeOut(span(p, 0.012, 0.045));
+        const lift = inOut(span(p, 0.03, 0.065));
+        const stretch = span(p, 0.04, INTRO + 0.012);
+        const chase = inOut(span(p, 0.038, INTRO + 0.006));
+        const len = KEY_LEN * Math.pow((CHAPTER_LEN + 9) / KEY_LEN, Math.pow(stretch, 1.6));
+        const land = id === "home" ? smooth(span(u, HOME.landed - 0.16, HOME.landed)) : 0;
+        const r = RIDE[id];
 
-        const ride = blendByChapter(RIDE, d, mixRide, 16);
-        const target = (steer.pointer * 0.42 + steer.keys * 0.42) * lift * (1 - land);
-        // On the first frame (say, a reload halfway down) start where the laptop should be, not swinging in from the middle.
+        const target = (steer.pointer * 0.42 + steer.keys * 0.42) * lift * (1 - land) * (1 - dive);
         const prevX = first ? target : x;
         x = first ? target : approach(x, target, 2.2, dt);
-        first = false;
         frame.vx = (x - prevX) / Math.max(dt, 1e-3);
-        const bob = still ? 0 : Math.sin(timer.t * 0.9) * 0.003;
-        const hover = lerp(KEY_H + 0.001, ride.hover + bob, lift * (1 - land));
+        const bob = still ? 0 : Math.sin(t * 0.9) * 0.003 * (1 - dive);
+        const hover = lerp(KEY_H + 0.001, r.hover + bob, lift * (1 - land));
         laptopPos.set(x, hover, -0.09 - d);
         laptop.root.position.copy(laptopPos);
-        // A gentle lean into turns, never more than about 6°, and a steady nose-down attitude.
         laptop.tilt.rotation.z = still ? 0 : approach(laptop.tilt.rotation.z, THREE.MathUtils.clamp(-frame.vx * 0.35, -0.1, 0.1) * lift, 3, dt);
-        laptop.tilt.rotation.x = -0.08 * lift * (1 - land);
+        laptop.tilt.rotation.x = -0.08 * lift * (1 - land) * (1 - dive);
         laptop.setLid(open);
+        glow.intensity = open * (id === "ctf" ? 1.4 : 0.6);
 
-        // The keys sing where the laptop flies over a piano stretch of road.
+        // The keys sing wherever the laptop flies over a road made of them.
         const k = keyUnder(x);
-        const piano = lift > 0.6 && skinAt(d).dashes > 0.5 && dive === 0;
-        if (piano && k !== lastKey && k >= 0 && k < 52) {
-            road.press(k);
+        const playing = world.road.plays && lift > 0.6 && dive === 0;
+        if (playing && k !== lastKey && k >= 0 && k < N_WHITE) {
+            world.road.press(k);
             sound.key(midiOf(k), 0.5 + Math.min(0.5, Math.abs(frame.vx) * 0.6));
         }
-        lastKey = piano ? k : -1;
-        road.update(frame, len);
-
+        lastKey = playing ? k : -1;
         // Lines of code passing under the laptop tick like keystrokes.
-        if (d > road.codeFrom + 4 && d < road.codeTo - 10) {
-            const line = Math.floor((d - road.codeFrom) / (road.codeTile / road.codeRows));
-            if (line !== lastLine) sound.tick();
+        const code = world.road.code;
+        if (code && dive === 0) {
+            const line = Math.floor((d - code.from) / (code.tile / code.rows));
+            if (lastLine >= 0 && line !== lastLine) sound.tick();
             lastLine = line;
         }
-
-        campus.update(frame);
-        flock.update(frame, (i) => sound.join(i));
-        const motor = field.update(frame);
-        billboards.update(frame);
-        const captured = flags.update(frame, (i) => sound.capture(i));
-
-        // Air and light.
-        const a = blendByChapter(AIR, d, mixAir, 14);
-        (scene.background as THREE.Color).copy(a.sky);
-        scene.fog!.color.copy(a.sky);
-        (scene.fog as THREE.Fog).near = a.near;
-        (scene.fog as THREE.Fog).far = a.far;
-        renderer.toneMappingExposure = a.exposure;
-        fill.intensity = a.fill;
-        scene.environmentIntensity = a.env;
-        key.color.copy(a.key);
-        key.intensity = a.keyI;
-        rim.color.copy(a.rim);
-        rim.intensity = a.rimI;
-        key.position.set(laptopPos.x + 1.1, 1.0, laptopPos.z + 0.2);
-        key.target.position.copy(laptopPos);
-        rim.position.set(laptopPos.x - 1, 0.4, laptopPos.z - 2);
-        rim.target.position.copy(laptopPos);
-        glow.position.set(laptopPos.x, laptopPos.y + 0.12, laptopPos.z + 0.12);
-        glow.intensity = open * (chapterAt(d) === "ctf" ? 1.4 : 0.6);
+        const echo = world.update(frame, events, id === "music" ? len : undefined);
 
         // Camera: from sitting at the piano, to riding behind, to diving into the screen.
+        camX = first ? x : approach(camX, x, 1.6, dt);
+        first = false;
         const narrow = camera.aspect < 0.8 ? 1.5 : 1;
         // On a portrait screen the piano needs a step back to fit the laptop and some keys either side.
         pianoPos.set(0.12, 0.44 * narrow * narrow, 0.3 * narrow * narrow);
         pianoLook.set(laptopPos.x * 0.5, laptopPos.y * 0.5, -0.1);
-        // The camera trails the laptop sideways a little later than the laptop moves, like a follow car.
-        camX = first2 ? x : approach(camX, x, 1.6, dt);
-        first2 = false;
-        ridePos.set(camX * 0.7, hover + ride.up * narrow, laptopPos.z + ride.back * narrow);
-        rideLook.set(camX * 0.5, hover - 0.02, laptopPos.z - ride.ahead);
-        camPos.lerpVectors(pianoPos, ridePos, chase);
-        camLook.lerpVectors(pianoLook, rideLook, chase);
-        const fov = lerp(38, ride.fov, chase) + (narrow > 1 ? 14 : 0);
+        const travelled = id === "home" ? span(u, 0, HOME.landed) : span(u, 0, 1 - DIVE_SHARE);
+        const fov = lerp(38 + (narrow > 1 ? 14 : 0), ride(id, laptopPos, narrow, inOut(travelled), ridePos, rideLook), id === "music" ? chase : 1);
+        if (id === "music") {
+            camera.position.lerpVectors(pianoPos, ridePos, chase);
+            rideLook.lerpVectors(pianoLook, rideLook, chase);
+        } else camera.position.copy(ridePos);
         if (dive > 0) {
             // Straight down the line of sight into the display, stopping where it covers the frame.
+            laptop.root.updateMatrixWorld(true);
             screenBox.setFromObject(laptop.display).getCenter(screenPos);
-            screenNormal.copy(ridePos).sub(screenPos).normalize();
+            // Square on to the display, whichever side the shot was from, so it fills the frame evenly.
+            toCamera.set(0, Math.sin(SCREEN_LEAN), Math.cos(SCREEN_LEAN));
             const tan = Math.tan(THREE.MathUtils.degToRad(fov / 2));
             const cover = Math.min((0.5 * 0.19) / tan, (0.5 * 0.29) / (tan * camera.aspect));
-            camPos.lerp(v.copy(screenPos).addScaledVector(screenNormal, cover), dive);
-            camLook.lerp(screenPos, dive);
+            camera.position.lerp(screenPos.clone().addScaledVector(toCamera, cover), dive);
+            rideLook.lerp(screenPos, dive);
         }
         camera.fov = fov;
         camera.updateProjectionMatrix();
-        camera.position.copy(camPos);
-        camera.lookAt(camLook);
+        camera.lookAt(rideLook);
+
+        // Through the screen: the next world, from exactly where the camera will be when you come out.
+        const next = id !== "home" && dive > 0 ? worlds[index + 1] : null;
+        if (next) {
+            const start = chapterStart(next.id);
+            nextFrame.laptop.set(x, RIDE[next.id].hover, -0.09 - start);
+            Object.assign(nextFrame, { p, d: start, t, dt, speed: 0, vx: 0, still });
+            next.update(nextFrame, quiet);
+            portalCamera.fov = ride(next.id, nextFrame.laptop, narrow, 0, ridePos, rideLook);
+            portalCamera.position.copy(ridePos);
+            portalCamera.lookAt(rideLook);
+            portalCamera.updateProjectionMatrix();
+            laptop.root.position.copy(nextFrame.laptop);
+            laptop.tilt.rotation.x = -0.08;
+            if ((paintTick = (paintTick + 1) % 2) === 0) screen.paint({ id: next.id, d: start, t, wake: 1, keys: next.road.pressed, joined: 0, captured: 0 });
+            display.map = screen.texture;
+            draw(next, portalCamera, portal);
+            laptop.root.position.copy(laptopPos);
+            laptop.tilt.rotation.x = -0.08 * lift * (1 - dive);
+            display.map = portal.texture;
+        } else {
+            display.map = screen.texture;
+            if ((paintTick = (paintTick + 1) % 2) === 0) screen.paint({ id, d, t, wake: open, keys: world.road.pressed, joined: echo.joined, captured: echo.captured });
+        }
+
+        draw(world, camera, null);
+        const handoff = next ? smooth(span(dive, ...HANDOFF)) : 0;
+        if (handoff > 0) {
+            overlay.material.uniforms.opacity.value = handoff;
+            renderer.toneMappingExposure = next!.air.exposure;
+            renderer.render(overlay.scene, overlay.camera);
+        }
 
         // The photograph takes over the frame as the screen fills it; the shutter fires once.
-        const reveal = span(p, DIVE[1] - 0.012, DIVE[1] + 0.006);
+        const reveal = id === "home" ? span(u, ...HOME.photo) : 0;
         home.style.setProperty("--reveal", reveal.toFixed(3));
         home.toggleAttribute("data-visible", reveal > 0);
         home.toggleAttribute("data-shown", reveal > 0.99);
@@ -403,25 +338,25 @@ export async function initFlight(root: HTMLElement) {
             sound.shutter();
         } else if (reveal < 0.1) shot = false;
 
-        sound.update({ d, p, speed, lift, open, stretch, motor });
-        // The screen is a 1024 px canvas uploaded as a texture: 30 fps is plenty for what's on it, and halves the upload.
-        if ((paintTick = (paintTick + 1) % 2) === 0) screen.paint({ d, t: timer.t, wake: open, keys: road.pressed, joined: flock.joinedCount(d), captured });
+        sound.update({ index, d, speed, lift, open, stretch, dive, motor: echo.motor });
 
-        const chapter = chapterAt(d);
         for (const card of cards) {
-            const id = card.dataset.card;
-            const on = id === "intro" ? p < 0.03 : id === chapter && lift > 0.9 && dive < 0.2 && d < LANDING - 4 + (id === "home" ? 30 : 0);
+            const which = card.dataset.card;
+            const on = which === "intro" ? p < 0.025 : which === id && lift > 0.9 && u > 0.04 && dive < 0.12;
             card.toggleAttribute("data-on", on);
         }
-        const current = p < INTRO ? null : dive > 0.5 ? "end" : chapter;
+        const current = p < INTRO ? null : reveal > 0.5 ? "end" : id;
         for (const button of rail) button.toggleAttribute("aria-current", button.dataset.goto === current);
 
-        renderer.render(scene, camera);
         raf = requestAnimationFrame(render);
     }
 
-    // Warm every shader up before showing anything, so the first scroll doesn't hitch.
-    renderer.compile(scene, camera);
+    // Warm every world's shaders up before showing anything, so the first dive doesn't hitch.
+    for (const world of worlds) {
+        world.scene.add(laptop.root);
+        renderer.compile(world.scene, camera);
+    }
+    renderer.compile(overlay.scene, overlay.camera);
     root.classList.add("is-ready");
     loader.setAttribute("aria-busy", "false");
     raf = requestAnimationFrame(render);

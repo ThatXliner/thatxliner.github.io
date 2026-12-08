@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { blendByChapter, chapterStart, CHAPTER_LEN, clamp01, ROAD_LEN, type ChapterId, type Frame } from "./timeline";
+import { chapterStart, CHAPTER_LEN, clamp01, type ChapterId, type Frame } from "./timeline";
 
 /** White key pitch on a real piano, in metres. The whole world is built at this scale. */
 export const WK = 0.0235;
@@ -30,46 +30,7 @@ const SKINS: Record<ChapterId, Skin> = {
     ctf: skin(0x060807, 0x040504, 0.6, 0),
     home: skin(0xeadfcd, 0x070606, 0.3, 1),
 };
-const mixSkin = (a: Skin, b: Skin, t: number): Skin => ({
-    white: a.white.clone().lerp(b.white, t),
-    black: a.black.clone().lerp(b.black, t),
-    rough: a.rough + (b.rough - a.rough) * t,
-    dashes: a.dashes + (b.dashes - a.dashes) * t,
-});
-export const skinAt = (d: number) => blendByChapter(SKINS, d, mixSkin, 10);
-
-/** The road's colour and roughness baked along its length, read by the key shader. */
-function skinTexture(which: "white" | "black") {
-    const W = 2048;
-    const data = new Uint8Array(W * 4);
-    for (let i = 0; i < W; i++) {
-        const s = skinAt(((i + 0.5) / W) * ROAD_LEN);
-        const c = s[which].clone().convertLinearToSRGB();
-        data.set([c.r * 255, c.g * 255, c.b * 255, s.rough * 255], i * 4);
-    }
-    const tex = new THREE.DataTexture(data, W, 1, THREE.RGBAFormat);
-    tex.colorSpace = THREE.NoColorSpace;
-    tex.magFilter = THREE.LinearFilter;
-    tex.minFilter = THREE.LinearFilter;
-    tex.needsUpdate = true;
-    return tex;
-}
-
-/** Colours a key by where along the road each fragment is, so one long key changes material as it runs through the chapters. */
-function skinned(material: THREE.MeshPhysicalMaterial, map: THREE.Texture) {
-    material.onBeforeCompile = (shader) => {
-        shader.uniforms.skinMap = { value: map };
-        shader.vertexShader = shader.vertexShader
-            .replace("#include <common>", "#include <common>\nvarying float vRoad;")
-            .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvRoad = -(modelMatrix * instanceMatrix * vec4(transformed, 1.0)).z;");
-        shader.fragmentShader = shader.fragmentShader
-            .replace("#include <common>", `#include <common>\nvarying float vRoad;\nuniform sampler2D skinMap;\nvec4 skinHere() { vec4 s = texture2D(skinMap, vec2(clamp(vRoad / ${ROAD_LEN.toFixed(1)}, 0.0, 1.0), 0.5)); return vec4(pow(s.rgb, vec3(2.2)), s.a); }`)
-            .replace("#include <color_fragment>", "#include <color_fragment>\nvec4 skinC = skinHere();\ndiffuseColor.rgb = skinC.rgb;")
-            .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = skinC.a;")
-            .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.clearcoat *= 1.0 - smoothstep(0.6, 0.9, skinC.a);");
-    };
-    return material;
-}
+export const skinOf = (id: ChapterId) => SKINS[id];
 
 const CODE = `def follow(bill):
     """Walk a bill from introduction to law."""
@@ -146,10 +107,18 @@ function codeTexture(renderer: THREE.WebGLRenderer) {
 }
 
 const DASH_GAP = 2.2;
+/** Each world's road starts a little behind its first metre, so the camera never sees its near end. */
+const LEAD = 3;
 
-export function createRoad(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
+/** One world's stretch of road. Music's begins as a piano keyboard and stretches out of it. */
+export function createRoad(scene: THREE.Scene, renderer: THREE.WebGLRenderer, id: ChapterId) {
+    const skin = SKINS[id];
+    const start = chapterStart(id);
+    const piano = id === "music";
+    const length = CHAPTER_LEN + LEAD + 6;
     const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, -0.5, -0.5);
-    const whites = new THREE.InstancedMesh(unit, skinned(new THREE.MeshPhysicalMaterial({ roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.18 }), skinTexture("white")), N_WHITE);
+    const whiteMat = new THREE.MeshPhysicalMaterial({ color: skin.white, roughness: skin.rough, clearcoat: skin.rough > 0.7 ? 0 : 0.6, clearcoatRoughness: 0.18 });
+    const whites = new THREE.InstancedMesh(unit, whiteMat, N_WHITE);
     whites.receiveShadow = true;
     // Its bounds change every frame while the keys stretch.
     whites.frustumCulled = false;
@@ -158,19 +127,21 @@ export function createRoad(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     const blackCols: number[] = [];
     for (let i = 0; i < N_WHITE - 1; i++) if ([0, 2, 3, 5, 6].includes(i % 7)) blackCols.push(i);
 
-    // The real black keys first, then the lane marks they turn into, nearest first, so
+    // The real black keys (on the piano), then the lane marks they become, nearest first, so
     // drawing the first n instances shows exactly the road built so far.
     const dashes: { col: number; front: number; length: number; height: number }[] = [];
-    for (let front = -KEY_LEN - 1.2; -front < ROAD_LEN; front -= DASH_GAP) {
-        const s = skinAt(-front);
-        if (s.dashes < 0.02) continue;
-        const near = clamp01((-front - 1) / 6);
-        for (const col of blackCols) dashes.push({ col, front, length: 0.12 + near * 0.5, height: (0.012 - near * 0.008) * s.dashes });
+    if (skin.dashes > 0) {
+        for (let front = -start - (piano ? KEY_LEN + 1.2 : 0); -front < start + length - LEAD; front -= DASH_GAP) {
+            const near = piano ? clamp01((-front - 1) / 6) : 1;
+            for (const col of blackCols) dashes.push({ col, front, length: 0.12 + near * 0.5, height: 0.012 - near * 0.008 });
+        }
     }
-    const blacks = new THREE.InstancedMesh(unit, skinned(new THREE.MeshPhysicalMaterial({ roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06 }), skinTexture("black")), blackCols.length + dashes.length);
+    const keys = piano ? blackCols.length : 0;
+    const blacks = new THREE.InstancedMesh(unit, new THREE.MeshPhysicalMaterial({ color: skin.black, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06 }), Math.max(1, keys + dashes.length));
     blacks.castShadow = true;
     blacks.receiveShadow = true;
     blacks.frustumCulled = false;
+    blacks.count = keys + dashes.length;
     scene.add(blacks);
     const m4 = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -179,56 +150,55 @@ export function createRoad(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     dashes.forEach((dash, n) => {
         v.set(whiteX(dash.col) + WK / 2, KEY_H + dash.height, dash.front);
         s.set(0.0135, dash.height, dash.length);
-        blacks.setMatrixAt(blackCols.length + n, m4.compose(v, q, s));
+        blacks.setMatrixAt(keys + n, m4.compose(v, q, s));
     });
 
-    // The key slip and cheeks: the black wood framing the keys, so the start reads as a piano.
-    const wood = new THREE.MeshPhysicalMaterial({ color: 0x050506, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 });
-    const slip = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W + 0.06, 0.05, 0.026), wood);
-    slip.position.set(0, -0.006, 0.013);
-    slip.receiveShadow = true;
-    const cheekGeo = new THREE.BoxGeometry(0.03, 0.06, 0.2);
-    const cheeks = [-1, 1].map((side) => {
-        const cheek = new THREE.Mesh(cheekGeo, wood);
-        cheek.position.set(side * (ROAD_W / 2 + 0.015), 0.012, -0.074);
-        return cheek;
-    });
-    const fallboard = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W + 0.06, 0.07, 0.03), wood);
-    fallboard.position.set(0, 0.03, -KEY_LEN - 0.03);
-    const piano = new THREE.Group();
-    piano.add(slip, ...cheeks, fallboard);
-    scene.add(piano);
+    // The key slip, cheeks and fallboard: the black wood that makes the start read as a piano.
+    const fallboard = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W + 0.06, 0.07, 0.03));
+    if (piano) {
+        const wood = new THREE.MeshPhysicalMaterial({ color: 0x050506, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 });
+        const slip = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W + 0.06, 0.05, 0.026), wood);
+        slip.position.set(0, -0.006, 0.013);
+        slip.receiveShadow = true;
+        fallboard.material = wood;
+        fallboard.position.set(0, 0.03, -KEY_LEN - 0.03);
+        const cheekGeo = new THREE.BoxGeometry(0.03, 0.06, 0.2);
+        const cheeks = [-1, 1].map((side) => {
+            const cheek = new THREE.Mesh(cheekGeo, wood);
+            cheek.position.set(side * (ROAD_W / 2 + 0.015), 0.012, -0.074);
+            return cheek;
+        });
+        scene.add(slip, fallboard, ...cheeks);
+    }
 
-    const { tex: codeMap, rows } = codeTexture(renderer);
-    const TILE = 5.2;
-    const from = chapterStart("code");
-    const to = chapterStart("club") - 6;
-    codeMap.repeat.set(1, (to - from) / TILE);
-    const codeMat = new THREE.MeshBasicMaterial({ map: codeMap, transparent: true, depthWrite: false });
-    codeMat.onBeforeCompile = (shader) => {
-        shader.vertexShader = shader.vertexShader
-            .replace("#include <common>", "#include <common>\nvarying float vRoad;")
-            .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvRoad = -(modelMatrix * vec4(transformed, 1.0)).z;");
-        shader.fragmentShader = shader.fragmentShader
-            .replace("#include <common>", "#include <common>\nvarying float vRoad;")
-            .replace("#include <map_fragment>", `#include <map_fragment>\ndiffuseColor.a *= smoothstep(${from.toFixed(1)}, ${(from + 8).toFixed(1)}, vRoad) * (1.0 - smoothstep(${(to - 14).toFixed(1)}, ${to.toFixed(1)}, vRoad));`);
-    };
-    const code = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, to - from).rotateX(-Math.PI / 2), codeMat);
-    code.position.set(0, KEY_H + 0.0015, -(from + to) / 2);
-    code.renderOrder = 2;
-    scene.add(code);
+    let code: { rows: number; tile: number; from: number; to: number } | null = null;
+    if (id === "code" || id === "school") {
+        const { tex, rows } = codeTexture(renderer);
+        const TILE = 5.2;
+        const from = start - LEAD;
+        const to = start + length - LEAD;
+        tex.repeat.set(1, (to - from) / TILE);
+        const plane = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, to - from).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tex }));
+        plane.position.set(0, KEY_H + 0.0015, -(from + to) / 2);
+        plane.renderOrder = 2;
+        scene.add(plane);
+        code = { rows, tile: TILE, from, to };
+    }
 
     const press = new Float32Array(N_WHITE);
+    const plays = skin.dashes > 0;
 
-    /** Lay out the keys. `len` is how far the road has stretched; under the piano it's one key long. */
-    function update(frame: Frame, len: number) {
+    /** Lay out the keys. On the piano, `len` is how far they've stretched; elsewhere the road is simply there. */
+    function update(frame: Frame, len = length) {
+        const front = piano ? 0 : -start + LEAD;
         for (let i = 0; i < N_WHITE; i++) {
             press[i] = frame.still ? 0 : press[i] * Math.exp(-7 * frame.dt);
-            v.set(whiteX(i), KEY_H - press[i] * 0.007, 0);
-            s.set(WK - 0.0011, KEY_H, len);
+            v.set(whiteX(i), KEY_H - press[i] * 0.007, front);
+            s.set(WK - 0.0011, KEY_H, piano ? len : length);
             whites.setMatrixAt(i, m4.compose(v, q, s));
         }
         whites.instanceMatrix.needsUpdate = true;
+        if (!piano) return;
         blackCols.forEach((col, n) => {
             const down = Math.max(press[col], press[col + 1]) * 0.3;
             v.set(whiteX(col) + WK / 2, KEY_H + 0.011 - down * 0.004, -0.052);
@@ -237,7 +207,7 @@ export function createRoad(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
         });
         let shown = 0;
         while (shown < dashes.length && -dashes[shown].front < len - 0.1) shown++;
-        blacks.count = blackCols.length + shown;
+        blacks.count = keys + shown;
         blacks.instanceMatrix.needsUpdate = true;
         // The fallboard rides the far end of the keys until they outrun it.
         fallboard.visible = len < 0.4;
@@ -246,15 +216,14 @@ export function createRoad(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
 
     return {
         update,
+        /** Whether this road is keys you can play. */
+        plays,
         press: (i: number) => {
-            if (i >= 0 && i < N_WHITE) press[i] = 1;
+            if (plays && i >= 0 && i < N_WHITE) press[i] = 1;
         },
         pressed: press,
-        codeRows: rows,
-        codeTile: TILE,
-        codeFrom: from,
-        codeTo: to,
-        chapterLen: CHAPTER_LEN,
+        code,
+        length,
     };
 }
 export type Road = ReturnType<typeof createRoad>;

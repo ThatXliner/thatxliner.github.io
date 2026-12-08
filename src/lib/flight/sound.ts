@@ -1,4 +1,4 @@
-import { CHAPTER_LEN, CHAPTERS, type ChapterId } from "./timeline";
+import { CHAPTERS, type ChapterId } from "./timeline";
 
 /**
  * The score, synthesized live so it can follow the scroll: a chord under each chapter,
@@ -22,9 +22,12 @@ const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 const STORE = "flight-sound";
 
 export interface SoundFrame {
+    /** Which world you're in. */
+    index: number;
     d: number;
-    p: number;
     speed: number;
+    /** 0..1 into the dive at the end of this world. */
+    dive: number;
     lift: number;
     open: number;
     stretch: number;
@@ -264,9 +267,9 @@ export function createSound() {
         update(f: SoundFrame) {
             if (!ctx || !on) return;
             const now = ctx.currentTime;
-            const chapter = Math.min(CHAPTERS.length - 1, Math.floor(f.d / CHAPTER_LEN));
+            const chapter = f.index;
             const id = CHAPTERS[chapter];
-            const into = f.d - chapter * CHAPTER_LEN;
+            // Coming out of a screen into a new world lands on a low hit and a new chord.
             if (lastChapter >= 0 && chapter > lastChapter && f.lift > 0.5) impact();
             if (chapter !== lastChapter) {
                 pad.forEach((o, k) => o.frequency.setTargetAtTime(hz(CHORDS[id][k >> 1]), now, 0.9));
@@ -277,9 +280,8 @@ export function createSound() {
             windFilter.frequency.setTargetAtTime(280 + s * 1800, now, 0.08);
             padGain.gain.setTargetAtTime(0.14 * f.open, now, 0.5);
             padFilter.frequency.setTargetAtTime(220 + BRIGHTNESS[id] * 2200 * (0.6 + f.lift * 0.4) + s * 500, now, 0.4);
-            // The swell builds over the last stretch of each chapter, and over the keys' stretch into the road.
-            const toNext = chapter < CHAPTERS.length - 1 ? Math.max(0, (into - (CHAPTER_LEN - 12)) / 12) : 0;
-            const build = Math.max(Math.sin(f.stretch * Math.PI), toNext * toNext);
+            // The swell builds as you dive into each screen, and over the keys' stretch into the road.
+            const build = Math.max(Math.sin(f.stretch * Math.PI), f.dive * f.dive);
             swellGain.gain.setTargetAtTime(build * 0.35, now, 0.06);
             swellFilter.frequency.setTargetAtTime(300 + build * 4500, now, 0.06);
             const m = Math.min(1, f.motor / 1.5);

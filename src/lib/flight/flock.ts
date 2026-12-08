@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import type { Laptop } from "./laptop";
 import { CODE_LINES, tokenColour, tokens } from "./road";
-import { chapterStart, CHAPTER_LEN, clamp01, inOut, smooth, type Frame } from "./timeline";
+import { chapterStart, clamp01, inOut, type Frame } from "./timeline";
 
 /**
  * A place to build together: other laptops fly in and take up formation beside yours,
- * one at a time, and stay through robotics. As Billion begins they peel off.
+ * one at a time.
  */
 const SLOTS: [number, number, number][] = [
     [-0.44, 0.03, -0.22],
@@ -45,7 +45,6 @@ function memberScreen(accent: string, seed: number) {
 
 export function createFlock(scene: THREE.Scene, laptop: Laptop) {
     const club = chapterStart("club");
-    const leave = chapterStart("billion");
     const members = SLOTS.map((slot, i) => {
         const body = laptop.copy(memberScreen(ACCENTS[i], i));
         const root = new THREE.Group();
@@ -56,10 +55,8 @@ export function createFlock(scene: THREE.Scene, laptop: Laptop) {
             root,
             slot: new THREE.Vector3(...slot),
             joinAt: club + 5 + i * 5.5,
-            leaveAt: leave + 2 + i * 2.2,
             // Where it flies in from: high and wide on its own side.
             from: new THREE.Vector3(Math.sign(slot[0] || 1) * (2.6 + i * 0.2), 1.4 + (i % 3) * 0.3, -5 - i * 0.4),
-            to: new THREE.Vector3(Math.sign(slot[0] || 1) * 3, 2.2, -8),
             phase: i * 1.7,
             joined: false,
         };
@@ -72,8 +69,7 @@ export function createFlock(scene: THREE.Scene, laptop: Laptop) {
         update(frame: Frame, onJoin: (index: number) => void) {
             for (const [i, m] of members.entries()) {
                 const arrive = inOut(clamp01((frame.d - m.joinAt) / 6));
-                const depart = smooth(clamp01((frame.d - m.leaveAt) / 9));
-                m.root.visible = arrive > 0 && depart < 1 && frame.d < leave + CHAPTER_LEN * 0.5;
+                m.root.visible = arrive > 0;
                 if (!m.root.visible) {
                     if (arrive === 0) m.joined = false;
                     continue;
@@ -83,16 +79,16 @@ export function createFlock(scene: THREE.Scene, laptop: Laptop) {
                     onJoin(i);
                 }
                 was.copy(m.root.position);
-                const bob = frame.still ? 0 : Math.sin(frame.t * 1.6 + m.phase) * 0.012;
-                at.copy(m.slot).lerp(m.from, 1 - arrive).lerp(m.to, depart);
+                const bob = frame.still ? 0 : Math.sin(frame.t * 0.9 + m.phase) * 0.004;
+                at.copy(m.slot).lerp(m.from, 1 - arrive);
                 m.root.position.set(frame.laptop.x * 0.85 + at.x, frame.laptop.y + at.y + bob, frame.laptop.z + at.z);
                 const vx = (m.root.position.x - was.x) / Math.max(frame.dt, 1e-3);
-                m.root.rotation.z = THREE.MathUtils.clamp(-vx * 0.25, -0.5, 0.5) * (frame.still ? 0 : 1);
-                m.root.rotation.x = -0.1 - (1 - arrive) * 0.3 - depart * 0.4;
+                m.root.rotation.z = THREE.MathUtils.clamp(-vx * 0.25, -0.12, 0.12) * (frame.still ? 0 : 1);
+                m.root.rotation.x = -0.08 - (1 - arrive) * 0.3;
             }
         },
         joinedCount(d: number) {
-            return members.filter((m) => d >= m.joinAt + 6 && d < m.leaveAt).length;
+            return members.filter((m) => d >= m.joinAt + 6).length;
         },
     };
 }

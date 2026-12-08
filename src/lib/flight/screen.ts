@@ -1,9 +1,14 @@
 import * as THREE from "three";
 import { CODE_LINES, N_WHITE, tokenColour, tokens } from "./road";
-import { CHAPTER_LEN, CHAPTERS, clamp01, smooth, within, type ChapterId } from "./timeline";
+import { chapterStart, clamp01, CRUISE_LEN, type ChapterId } from "./timeline";
+
+/** 0..1 down a world's road. */
+const within = (id: ChapterId, d: number) => clamp01((d - chapterStart(id)) / CRUISE_LEN);
 
 /** What the screen needs beyond where we are on the road. */
 export interface ScreenState {
+    /** Which world's screen to show. */
+    id: ChapterId;
     d: number;
     t: number;
     /** 0 asleep, 1 awake: follows the lid. */
@@ -22,13 +27,7 @@ export function createScreen(images: { billion: HTMLImageElement; home: HTMLImag
     const canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
-    const main = canvas.getContext("2d")!;
-    const layer = document.createElement("canvas");
-    layer.width = W;
-    layer.height = H;
-    const layerCtx = layer.getContext("2d")!;
-    // Painters draw into whichever context is current, so a crossfade can paint the next screen off to the side.
-    let g = main;
+    const g = canvas.getContext("2d")!;
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.flipY = false;
@@ -224,24 +223,8 @@ export function createScreen(images: { billion: HTMLImageElement; home: HTMLImag
     };
 
     function paint(s: ScreenState) {
-        if (s.wake < 1) {
-            painters.asleep(s);
-        } else {
-            const i = Math.min(CHAPTERS.length - 1, Math.max(0, Math.floor(s.d / CHAPTER_LEN)));
-            const into = s.d - i * CHAPTER_LEN;
-            painters[CHAPTERS[i]](s);
-            // The next chapter's screen fades in over the last few metres of this one.
-            const next = CHAPTERS[i + 1];
-            const fade = next ? smooth(clamp01((into - (CHAPTER_LEN - 8)) / 6)) : 0;
-            if (fade > 0) {
-                g = layerCtx;
-                painters[next](s);
-                g = main;
-                main.globalAlpha = fade;
-                main.drawImage(layer, 0, 0);
-                main.globalAlpha = 1;
-            }
-        }
+        if (s.wake < 1) painters.asleep(s);
+        else painters[s.id](s);
         texture.needsUpdate = true;
     }
 

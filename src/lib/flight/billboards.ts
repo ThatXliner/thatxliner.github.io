@@ -4,7 +4,7 @@ import { chapterStart, CHAPTER_LEN, clamp01, easeOut, type Frame } from "./timel
 
 /**
  * An entry became a product: Billion's real screens rise out of the dark on both sides
- * of the road, each about three laptops tall.
+ * of the road, each about five laptops tall.
  */
 function phone(image: HTMLImageElement) {
     const W = 620;
@@ -53,9 +53,9 @@ export async function createBillboards(scene: THREE.Scene, sources: string[]) {
     for (let d = start + 9; d < start + CHAPTER_LEN - 8; d += 7) {
         const side = n % 2 ? 1 : -1;
         const { tex, aspect } = screens[n % screens.length];
-        const height = 0.9;
+        const height = 1.5;
         const mesh = new THREE.Mesh(new THREE.PlaneGeometry(height * aspect, height), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
-        mesh.position.set(side * (ROAD_W / 2 + 0.55), 0, -d);
+        mesh.position.set(side * (ROAD_W / 2 + 0.75), 0, -d);
         mesh.rotation.y = side * -0.55;
         group.add(mesh);
         boards.push({ mesh, d, rest: height / 2 + 0.06 });

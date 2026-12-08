@@ -1,28 +1,30 @@
 import * as THREE from "three";
 
 /**
- * The flight is one road. Every chapter of the story owns an equal stretch of it, and
- * everything in the world (the road's colour, the air, what stands beside it, the
- * laptop's screen) is looked up by how far along the road it is.
+ * The story is eight worlds. Each one is a stretch of road the laptop flies down, and you
+ * leave each one the way you leave the last: the laptop stops, its screen shows the next
+ * world, and you dive into it.
  */
 export const CHAPTERS = ["music", "code", "school", "club", "robot", "billion", "ctf", "home"] as const;
 export type ChapterId = (typeof CHAPTERS)[number];
 
-/** Metres of road per chapter. */
+/** Metres of road per world. Worlds sit end to end along -z, each in its own scene. */
 export const CHAPTER_LEN = 64;
 export const ROAD_LEN = CHAPTERS.length * CHAPTER_LEN;
-/** Where the laptop comes to rest in the last chapter. */
-export const LANDING = ROAD_LEN - 26;
+/** How far the laptop gets down a world's road before it stops for the dive. */
+export const CRUISE_LEN = CHAPTER_LEN - 10;
+/** Where the laptop lands in the last world. */
+export const LANDING = 38;
 
 /** Scroll progress spent on the piano before the road begins. */
-export const INTRO = 0.075;
-/** Scroll progress spent arriving home: slowing, landing, then into the screen. */
-export const OUTRO = 0.1;
+export const INTRO = 0.07;
+/** Each world's share of the scroll, and the part of that share spent diving into the screen. */
+export const SHARE = (1 - INTRO) / CHAPTERS.length;
+export const DIVE_SHARE = 0.26;
+/** In the last world: where the landing ends, the dive into the photograph runs, and the photo has taken over. */
+export const HOME = { landed: 0.5, dive: [0.55, 0.86] as const, photo: [0.84, 0.9] as const };
 
 export const chapterStart = (id: ChapterId) => CHAPTERS.indexOf(id) * CHAPTER_LEN;
-export const chapterAt = (d: number): ChapterId => CHAPTERS[Math.min(CHAPTERS.length - 1, Math.max(0, Math.floor(d / CHAPTER_LEN)))];
-/** 0 at a chapter's start, 1 at its end. */
-export const within = (id: ChapterId, d: number) => clamp01((d - chapterStart(id)) / CHAPTER_LEN);
 
 export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 export const span = (x: number, a: number, b: number) => clamp01((x - a) / (b - a));
@@ -33,47 +35,48 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Exponential approach that behaves the same at 60 and 120 Hz. */
 export const approach = (from: number, to: number, rate: number, dt: number) => to + (from - to) * Math.exp(-rate * dt);
 
-/**
- * Scroll progress to metres travelled. Constant speed through the chapters, then a
- * long ease into the landing so the arrival reads as slowing down, not stopping.
- */
-export function distanceAt(p: number) {
-    const flight = 1 - INTRO - OUTRO;
-    const cruise = LANDING - 30;
-    if (p <= INTRO) return 0;
-    if (p < INTRO + flight) return ((p - INTRO) / flight) * cruise;
-    return cruise + easeOut(span(p, INTRO + flight, INTRO + flight + OUTRO * 0.55)) * 30;
+/** Where the scroll has taken you. */
+export interface Place {
+    /** Index into CHAPTERS. */
+    index: number;
+    id: ChapterId;
+    /** 0..1 through this world's share of the scroll. */
+    u: number;
+    /** Metres along the whole road (the world's start plus how far into it). */
+    d: number;
+    /** 0..1 into the dive at the end of this world. */
+    dive: number;
 }
 
-/** Everything the world needs to know this frame. */
+/**
+ * Scroll progress to a place. Inside a world the laptop comes out of the previous screen at
+ * speed and glides to a stop, a quarter sine, so it's always arriving rather than starting.
+ */
+export function placeAt(p: number): Place {
+    const k = Math.min(CHAPTERS.length - 1, Math.max(0, Math.floor((p - INTRO) / SHARE)));
+    const u = p < INTRO ? 0 : clamp01((p - INTRO) / SHARE - k);
+    const id = CHAPTERS[k];
+    if (id === "home") {
+        const travelled = Math.sin((span(u, 0, HOME.landed) * Math.PI) / 2) * LANDING;
+        return { index: k, id, u, d: k * CHAPTER_LEN + travelled, dive: inOut(span(u, ...HOME.dive)) };
+    }
+    const cruise = span(u, 0, 1 - DIVE_SHARE);
+    return { index: k, id, u, d: k * CHAPTER_LEN + Math.sin((cruise * Math.PI) / 2) * CRUISE_LEN, dive: inOut(span(u, 1 - DIVE_SHARE, 1)) };
+}
+
+/** Scroll progress at the start of a world, a little way in so its card is up. */
+export const progressAt = (id: ChapterId) => INTRO + CHAPTERS.indexOf(id) * SHARE + SHARE * 0.12;
+
+/** Everything a world needs to know this frame. */
 export interface Frame {
-    /** Smoothed scroll progress, 0..1. */
     p: number;
-    /** Metres along the road. */
     d: number;
-    /** Seconds since start, for idle motion. */
     t: number;
     dt: number;
-    /** Metres per second along the road, from scrolling. */
+    /** Metres per second along the road. */
     speed: number;
     /** The laptop's position in the world. */
     laptop: THREE.Vector3;
-    /** The laptop's sideways velocity, for banking and for the keys. */
     vx: number;
     still: boolean;
-}
-
-/**
- * Per-chapter values that blend across each chapter boundary, so one world turns into
- * the next over a few metres rather than cutting.
- */
-export function blendByChapter<T>(table: Record<ChapterId, T>, d: number, mix: (a: T, b: T, t: number) => T, width = 14): T {
-    const i = Math.min(CHAPTERS.length - 1, Math.max(0, Math.floor(d / CHAPTER_LEN)));
-    const into = d - i * CHAPTER_LEN;
-    const here = table[CHAPTERS[i]];
-    // Blend into the next chapter over the last `width` metres of this one.
-    if (i < CHAPTERS.length - 1 && into > CHAPTER_LEN - width) {
-        return mix(here, table[CHAPTERS[i + 1]], smooth((into - (CHAPTER_LEN - width)) / width));
-    }
-    return here;
 }
