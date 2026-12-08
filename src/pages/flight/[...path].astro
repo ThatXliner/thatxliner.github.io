@@ -1,0 +1,592 @@
+---
+import { getImage } from "astro:assets";
+import Layout from "@/layouts/Layout.astro";
+import { FEATURES } from "@/flags";
+import { stops } from "@/data/story";
+import { photographs } from "@/data/photography";
+import { resume } from "@/data/resume";
+import billionBrowse from "@/assets/products/billion-browse.png";
+import billionFeed from "@/assets/products/billion-feed.png";
+import billionSite from "@/assets/room/billion-site.png";
+
+// A single dynamic route, so `return []` keeps the experiment out of the build.
+export function getStaticPaths() {
+    return FEATURES.flight ? [{ params: { path: undefined } }] : [];
+}
+
+const web = async (src: ImageMetadata, width: number) => (await getImage({ src, width, format: "webp" })).src;
+const homeward = photographs.find((photo) => photo.title === "Homeward")!;
+const photo = { src: await web(homeward.image, 2400), screen: await web(homeward.image, 1200), alt: homeward.alt, title: homeward.title, date: homeward.date };
+
+/** The story's stops, in road order. */
+const CHAPTER_OF = ["music", "code", "school", "club", "robot", "billion", "ctf"] as const;
+const chapters = stops.map((stop, i) => ({ ...stop, id: CHAPTER_OF[i] }));
+const rail = [...chapters.map((c) => ({ id: c.id, label: c.year.split("–")[0], title: c.title })), { id: "home", label: "Now", title: "Still building." }];
+---
+
+<Layout title="Bryan Hu" description="Fly through how Bryan Hu got here: piano keys, first code, his school, a club, a robot, Billion, picoCTF, and home.">
+    <div
+        class="flight"
+        data-flight
+        data-model="/models/macbook-flight.glb"
+        data-billion={await web(billionSite, 1400)}
+        data-billion-screens={[await web(billionFeed, 900), await web(billionBrowse, 900), await web(billionFeed, 900)].join("|")}
+        data-photo={photo.screen}>
+        <canvas class="world" data-world aria-hidden="true"></canvas>
+
+        <button class="skip" type="button" data-goto="end">Skip to the end</button>
+
+        <header class="top">
+            <a class="name" href="/">Bryan Hu</a>
+            <button class="sound" type="button" data-sound aria-pressed="false">
+                <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span data-label>Sound off</span>
+            </button>
+        </header>
+
+        <nav class="rail" aria-label="Chapters">
+            {
+                rail.map((stop) => (
+                    <button type="button" data-goto={stop.id} title={stop.title}>
+                        <span>{stop.label}</span>
+                    </button>
+                ))
+            }
+        </nav>
+
+        <div class="cards">
+            <section class="card hero" data-card="intro" data-on data-loader aria-busy="true">
+                <h1>Bryan Hu</h1>
+                <p>I build apps and open-source tools. I also make photographs and music.</p>
+                <p class="hint">
+                    <span class="fine">Scroll to fly. Your mouse steers.</span><span class="coarse">Scroll to fly. Hold and drag to steer.</span>
+                </p>
+                <div class="progress" data-progress aria-hidden="true"></div>
+            </section>
+            {
+                chapters.map((stop) => (
+                    <section class="card" data-card={stop.id} aria-labelledby={`c-${stop.id}`}>
+                        <div class="year">{stop.year}</div>
+                        <h2 id={`c-${stop.id}`}>{stop.title}</h2>
+                        <p>{stop.body}</p>
+                        {stop.awards.length > 0 && (
+                            <ul class="awards">
+                                {stop.awards.map((award) => (
+                                    <li>{award}</li>
+                                ))}
+                            </ul>
+                        )}
+                        {stop.link && (
+                            <a class="more" href={stop.link}>
+                                {stop.linkText} <span aria-hidden="true">→</span>
+                            </a>
+                        )}
+                    </section>
+                ))
+            }
+            <section class="card" data-card="home" aria-labelledby="c-home">
+                <div class="year">Now</div>
+                <h2 id="c-home">Still building.</h2>
+                <p>Billion and Quillium, mostly. And photographs, like the one on the screen.</p>
+            </section>
+        </div>
+
+        <div class="track" data-track></div>
+
+        <section class="home" id="home" data-home aria-labelledby="home-title">
+            <img src={photo.src} alt={photo.alt} decoding="async" fetchpriority="low" />
+            <div class="home-inner">
+                <p class="caption">{photo.title} · {photo.date}</p>
+                <h2 id="home-title"><span>I build things,</span> <span class="mute">then I rebuild them. Say hi.</span></h2>
+                <a class="email" href={`mailto:${resume.email}`}>{resume.email}</a>
+                <div class="links">
+                    <a class="pill" href="/resume.pdf" download="BryanHu_Resume.pdf">Résumé <span aria-hidden="true">↓</span></a>
+                    <a href={`https://github.com/${resume.github}`}>GitHub <span aria-hidden="true">↗</span></a>
+                    <a href={`https://www.linkedin.com/in/${resume.linkedin}/`}>LinkedIn <span aria-hidden="true">↗</span></a>
+                    <a href="/products/billion">Billion</a>
+                    <a href="https://quillium.bryanhu.com">Quillium <span aria-hidden="true">↗</span></a>
+                    <a href="/photography">Photographs</a>
+                    <a href="/">The regular site</a>
+                </div>
+                <button class="again" type="button" data-goto="top">Fly again <span aria-hidden="true">↑</span></button>
+            </div>
+        </section>
+    </div>
+</Layout>
+
+<script>
+    import { initFlight } from "@/lib/flight";
+    void initFlight(document.querySelector<HTMLElement>("[data-flight]")!);
+</script>
+
+<style>
+    :global(html) {
+        background: #07080a;
+    }
+    .flight {
+        --ink: #f5f5f7;
+        --mute: rgba(245, 245, 247, 0.58);
+        --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+        color: var(--ink);
+        font-family: var(--font-sans), -apple-system, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+    }
+    .world {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100lvh;
+        display: block;
+        opacity: 0;
+        transition: opacity 1.2s var(--ease);
+        touch-action: pan-y;
+    }
+    .is-ready .world {
+        opacity: 1;
+    }
+    .track {
+        height: 1800vh;
+    }
+
+    .skip {
+        all: unset;
+        cursor: pointer;
+        position: fixed;
+        left: 16px;
+        top: -60px;
+        z-index: 5;
+        padding: 10px 14px;
+        border-radius: 999px;
+        background: var(--ink);
+        color: #0b0b0c;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    .skip:focus-visible {
+        top: 16px;
+    }
+
+    .top {
+        position: fixed;
+        inset: 0 0 auto;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 24px;
+        pointer-events: none;
+    }
+    .top > * {
+        pointer-events: auto;
+    }
+    .name {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        color: var(--ink);
+        text-decoration: none;
+    }
+    .sound {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        padding: 9px 14px 9px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(18, 19, 23, 0.6);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        color: var(--ink);
+        font: 500 13px/1 inherit;
+        font-family: inherit;
+        cursor: pointer;
+        transition: background 0.3s var(--ease), border-color 0.3s var(--ease);
+    }
+    .sound:hover {
+        border-color: rgba(255, 255, 255, 0.22);
+    }
+    .sound[data-waiting] {
+        border-color: rgba(255, 255, 255, 0.3);
+    }
+    .bars {
+        display: inline-flex;
+        align-items: flex-end;
+        gap: 2px;
+        height: 12px;
+    }
+    .bars i {
+        width: 2px;
+        height: 3px;
+        border-radius: 1px;
+        background: currentColor;
+        transition: height 0.3s var(--ease);
+    }
+    .sound[aria-pressed="true"] .bars i {
+        animation: level 1.1s ease-in-out infinite alternate;
+    }
+    .sound[aria-pressed="true"] .bars i:nth-child(2) {
+        animation-delay: -0.4s;
+    }
+    .sound[aria-pressed="true"] .bars i:nth-child(3) {
+        animation-delay: -0.8s;
+    }
+    @keyframes level {
+        from {
+            height: 3px;
+        }
+        to {
+            height: 12px;
+        }
+    }
+
+    .rail {
+        position: fixed;
+        right: 20px;
+        top: 50%;
+        z-index: 3;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        transform: translateY(-50%);
+    }
+    .rail button {
+        all: unset;
+        cursor: pointer;
+        display: flex;
+        justify-content: flex-end;
+        padding: 5px 0 5px 12px;
+        font: 500 11px/1 ui-monospace, "SF Mono", Menlo, monospace;
+        color: rgba(245, 245, 247, 0.32);
+        transition: color 0.4s var(--ease);
+    }
+    .rail button::after {
+        content: "";
+        align-self: center;
+        width: 10px;
+        height: 1px;
+        margin-left: 8px;
+        background: currentColor;
+        transition: width 0.4s var(--ease);
+    }
+    .rail button:hover,
+    .rail button:focus-visible {
+        color: rgba(245, 245, 247, 0.75);
+    }
+    .rail button[aria-current] {
+        color: var(--ink);
+    }
+    .rail button[aria-current]::after {
+        width: 22px;
+    }
+
+    .cards {
+        position: fixed;
+        left: 32px;
+        bottom: 32px;
+        z-index: 2;
+        width: min(360px, calc(100vw - 32px));
+    }
+    .card {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: 100%;
+        padding: 20px 22px 22px;
+        border-radius: 20px;
+        background: rgba(14, 15, 18, 0.6);
+        backdrop-filter: blur(20px) saturate(1.4);
+        -webkit-backdrop-filter: blur(20px) saturate(1.4);
+        border: 1px solid rgba(255, 255, 255, 0.07);
+        opacity: 0;
+        transform: translateY(16px);
+        visibility: hidden;
+        transition:
+            opacity 0.7s var(--ease),
+            transform 0.7s var(--ease),
+            visibility 0s linear 0.7s;
+    }
+    .card[data-on] {
+        opacity: 1;
+        transform: none;
+        visibility: visible;
+        transition:
+            opacity 0.7s var(--ease) 0.08s,
+            transform 0.7s var(--ease) 0.08s,
+            visibility 0s;
+    }
+    .card .year {
+        font: 500 12px/1 ui-monospace, "SF Mono", Menlo, monospace;
+        color: var(--mute);
+    }
+    .card h1 {
+        margin: 0 0 8px;
+        font-size: 32px;
+        line-height: 1.05;
+        font-weight: 650;
+        letter-spacing: -0.03em;
+    }
+    .card h2 {
+        margin: 9px 0 7px;
+        font-size: 21px;
+        line-height: 1.2;
+        font-weight: 600;
+        letter-spacing: -0.018em;
+    }
+    .card p {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.5;
+        color: var(--mute);
+    }
+    .card .hint {
+        margin-top: 14px;
+        font-size: 13px;
+    }
+    .coarse {
+        display: none;
+    }
+    @media (pointer: coarse) {
+        .fine {
+            display: none;
+        }
+        .coarse {
+            display: inline;
+        }
+    }
+    .awards {
+        margin: 12px 0 0;
+        padding: 0;
+        list-style: none;
+        font-size: 13px;
+        color: var(--ink);
+    }
+    .awards li::before {
+        content: "★ ";
+        color: #ffcb6b;
+    }
+    .more {
+        display: inline-block;
+        margin-top: 12px;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--ink);
+        text-decoration: none;
+        border-bottom: 1px solid rgba(245, 245, 247, 0.3);
+    }
+    .more:hover {
+        border-color: var(--ink);
+    }
+    .progress {
+        position: absolute;
+        left: 22px;
+        right: 22px;
+        bottom: 0;
+        height: 2px;
+        border-radius: 2px;
+        overflow: hidden;
+        --done: 0;
+    }
+    .progress::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: var(--ink);
+        transform-origin: left;
+        transform: scaleX(var(--done));
+        transition: transform 0.3s var(--ease), opacity 0.6s var(--ease);
+    }
+    .is-ready .progress::after {
+        opacity: 0;
+    }
+
+    .home {
+        position: fixed;
+        inset: 0;
+        z-index: 4;
+        display: grid;
+        align-items: end;
+        --reveal: 0;
+        opacity: var(--reveal);
+        visibility: hidden;
+        pointer-events: none;
+        background: #000;
+    }
+    .home[data-visible] {
+        visibility: visible;
+    }
+    .home[data-shown] {
+        pointer-events: auto;
+    }
+    .home img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scale(calc(1.04 - var(--reveal) * 0.04));
+    }
+    .home::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background: linear-gradient(to top, rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0.1) 55%, transparent);
+        opacity: 0;
+        transition: opacity 1s var(--ease);
+    }
+    .home[data-shown]::before {
+        opacity: 1;
+    }
+    .home-inner {
+        position: relative;
+        z-index: 2;
+        max-width: 1100px;
+        padding: 0 32px 48px;
+        opacity: 0;
+        transform: translateY(18px);
+        transition:
+            opacity 0.9s var(--ease) 0.25s,
+            transform 0.9s var(--ease) 0.25s;
+    }
+    .home[data-shown] .home-inner {
+        opacity: 1;
+        transform: none;
+    }
+    .caption {
+        margin: 0 0 18px;
+        font: 500 12px/1 ui-monospace, "SF Mono", Menlo, monospace;
+        color: rgba(245, 245, 247, 0.7);
+    }
+    .home h2 {
+        margin: 0 0 18px;
+        max-width: 16ch;
+        font-size: clamp(34px, 5.6vw, 72px);
+        line-height: 1.02;
+        font-weight: 650;
+        letter-spacing: -0.035em;
+    }
+    .home h2 .mute {
+        color: rgba(245, 245, 247, 0.6);
+    }
+    .email {
+        display: inline-block;
+        margin-bottom: 22px;
+        font-size: clamp(18px, 2.2vw, 26px);
+        font-weight: 500;
+        color: var(--ink);
+        text-decoration: none;
+        border-bottom: 1px solid rgba(245, 245, 247, 0.35);
+    }
+    .links {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 22px;
+        font-size: 15px;
+    }
+    .links a {
+        color: rgba(245, 245, 247, 0.82);
+        text-decoration: none;
+    }
+    .links a:hover {
+        color: var(--ink);
+    }
+    .links .pill {
+        padding: 10px 16px;
+        border-radius: 999px;
+        background: var(--ink);
+        color: #0b0b0c;
+        font-weight: 600;
+    }
+    .links .pill:hover {
+        color: #0b0b0c;
+    }
+    .again {
+        all: unset;
+        cursor: pointer;
+        margin-top: 26px;
+        font-size: 13px;
+        color: rgba(245, 245, 247, 0.6);
+    }
+    .again:hover,
+    .again:focus-visible {
+        color: var(--ink);
+    }
+    a:focus-visible,
+    button:focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 3px;
+        border-radius: 6px;
+    }
+
+    @media (max-width: 720px) {
+        .rail {
+            display: none;
+        }
+        .cards {
+            left: 16px;
+            bottom: 16px;
+        }
+        .top {
+            padding: 14px 16px;
+        }
+        .home-inner {
+            padding: 0 20px 32px;
+        }
+    }
+
+    /* Without WebGL, or before scripts, the story is a plain page. */
+    :global(html:not(.js)) .flight .world,
+    .flight:global(.is-static) .world,
+    :global(html:not(.js)) .flight .rail,
+    .flight:global(.is-static) .rail,
+    :global(html:not(.js)) .flight .sound,
+    .flight:global(.is-static) .sound,
+    :global(html:not(.js)) .flight .track,
+    .flight:global(.is-static) .track,
+    :global(html:not(.js)) .flight .progress,
+    .flight:global(.is-static) .progress {
+        display: none;
+    }
+    :global(html:not(.js)) .flight .cards,
+    .flight:global(.is-static) .cards {
+        position: static;
+        width: auto;
+        max-width: 560px;
+        margin: 96px auto 0;
+        padding: 0 16px;
+        display: grid;
+        gap: 14px;
+    }
+    :global(html:not(.js)) .flight .card,
+    .flight:global(.is-static) .card {
+        position: static;
+        opacity: 1;
+        transform: none;
+        visibility: visible;
+    }
+    :global(html:not(.js)) .flight .hint,
+    .flight:global(.is-static) .hint {
+        display: none;
+    }
+    :global(html:not(.js)) .flight .home,
+    .flight:global(.is-static) .home {
+        position: relative;
+        margin-top: 64px;
+        min-height: 90vh;
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+    }
+    :global(html:not(.js)) .flight .home::before,
+    .flight:global(.is-static) .home::before,
+    :global(html:not(.js)) .flight .home-inner,
+    .flight:global(.is-static) .home-inner {
+        opacity: 1;
+        transform: none;
+    }
+    :global(html:not(.js)) .flight .again,
+    .flight:global(.is-static) .again {
+        display: none;
+    }
+</style>
