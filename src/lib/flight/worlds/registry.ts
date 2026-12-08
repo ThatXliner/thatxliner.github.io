@@ -1,0 +1,69 @@
+import type { ChapterId } from "../timeline";
+import type { WorldModule } from "./contract";
+import * as billion from "./billion";
+import * as club from "./club";
+import * as code from "./code";
+import * as ctf from "./ctf";
+import * as home from "./home";
+import * as music from "./music";
+import * as robot from "./robot";
+import * as school from "./school";
+
+/** A world in a variant, and which story cards show while you're in it (over its 0..1 path). */
+export interface Stop {
+    module: WorldModule;
+    cards: { chapter: ChapterId; from: number; to: number }[];
+    /** Share of the scroll relative to other stops (default 1). */
+    weight?: number;
+}
+
+const only = (chapter: ChapterId) => [{ chapter, from: 0.04, to: 1 }];
+
+export const VARIANTS = {
+    /** Real places, one per stop. */
+    literal: [
+        { module: music.literal, cards: only("music") },
+        { module: code.literal, cards: only("code") },
+        { module: school.literal, cards: only("school") },
+        { module: club.literal, cards: only("club") },
+        { module: robot.literal, cards: only("robot") },
+        { module: billion.literal, cards: only("billion") },
+        { module: ctf.literal, cards: only("ctf") },
+        { module: home.literal, cards: only("home") },
+    ],
+    /** The same stops as surreal, playful places. */
+    dream: [
+        { module: music.dream, cards: only("music") },
+        { module: code.dream, cards: only("code") },
+        { module: school.dream, cards: only("school") },
+        { module: club.dream, cards: only("club") },
+        { module: robot.dream, cards: only("robot") },
+        { module: billion.dream, cards: only("billion") },
+        { module: ctf.dream, cards: only("ctf") },
+        { module: home.dream, cards: only("home") },
+    ],
+    /** Fewer, bigger worlds: several stops share one long place. */
+    big: [
+        { module: music.literal, cards: only("music") },
+        {
+            module: code.big,
+            weight: 2.4,
+            cards: [
+                { chapter: "code", from: 0.03, to: 0.33 },
+                { chapter: "school", from: 0.36, to: 0.64 },
+                { chapter: "club", from: 0.67, to: 1 },
+            ],
+        },
+        { module: robot.literal, weight: 1.2, cards: only("robot") },
+        {
+            module: billion.big,
+            weight: 1.8,
+            cards: [
+                { chapter: "billion", from: 0.03, to: 0.48 },
+                { chapter: "ctf", from: 0.52, to: 1 },
+            ],
+        },
+        { module: home.literal, cards: only("home") },
+    ],
+} satisfies Record<string, Stop[]>;
+export type VariantId = keyof typeof VARIANTS;

@@ -24,7 +24,6 @@ const STORE = "flight-sound";
 export interface SoundFrame {
     /** Which world you're in. */
     index: number;
-    d: number;
     speed: number;
     /** 0..1 into the dive at the end of this world. */
     dive: number;
@@ -255,6 +254,7 @@ export function createSound() {
         key: (midi: number, velocity: number) => pluck(midi, velocity),
         tick: () => click(1800 + Math.random() * 700, 0.02),
         join: (i: number) => bell(PENTATONIC[i % PENTATONIC.length], 0.1),
+        chime: (midi: number) => bell(midi, 0.1),
         capture(i: number) {
             if (!ctx || !on) return;
             [0, 4, 7, 12].forEach((step, k) => setTimeout(() => click(hz(76 + i * 2 + step), 0.05, 0.09), k * 70));

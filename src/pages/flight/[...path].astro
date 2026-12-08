@@ -38,6 +38,15 @@ const rail = [...chapters.map((c) => ({ id: c.id, label: c.year.split("–")[0],
 
         <header class="top">
             <a class="name" href="/">Bryan Hu</a>
+            <div class="variants" role="group" aria-label="Try a version">
+                <span>Worlds</span>
+                <button type="button" data-variant="worlds=literal">Literal</button>
+                <button type="button" data-variant="worlds=dream">Dream</button>
+                <button type="button" data-variant="worlds=big">Fewer, bigger</button>
+                <span>Look</span>
+                <button type="button" data-variant="look=shaded">Shaded</button>
+                <button type="button" data-variant="look=mix">Mixed</button>
+            </div>
             <button class="sound" type="button" data-sound aria-pressed="false">
                 <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
                 <span data-label>Sound off</span>
@@ -185,6 +194,38 @@ const rail = [...chapters.map((c) => ({ id: c.id, label: c.year.split("–")[0],
         letter-spacing: -0.01em;
         color: var(--ink);
         text-decoration: none;
+    }
+    .variants {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(18, 19, 23, 0.6);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        font-size: 12px;
+    }
+    .variants span {
+        padding: 0 6px 0 8px;
+        color: var(--mute);
+    }
+    .variants button {
+        all: unset;
+        cursor: pointer;
+        padding: 6px 10px;
+        border-radius: 999px;
+        color: var(--ink);
+    }
+    .variants button[aria-pressed="true"] {
+        background: var(--ink);
+        color: #0b0b0c;
+    }
+    @media (max-width: 900px) {
+        .variants {
+            display: none;
+        }
     }
     .sound {
         display: inline-flex;

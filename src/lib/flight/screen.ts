@@ -1,15 +1,13 @@
 import * as THREE from "three";
 import { CODE_LINES, N_WHITE, tokenColour, tokens } from "./road";
-import { chapterStart, clamp01, CRUISE_LEN, type ChapterId } from "./timeline";
-
-/** 0..1 down a world's road. */
-const within = (id: ChapterId, d: number) => clamp01((d - chapterStart(id)) / CRUISE_LEN);
+import { clamp01, type ChapterId } from "./timeline";
 
 /** What the screen needs beyond where we are on the road. */
 export interface ScreenState {
     /** Which world's screen to show. */
     id: ChapterId;
-    d: number;
+    /** 0..1 through the world: drives typing and scrolling on the screen. */
+    c: number;
     t: number;
     /** 0 asleep, 1 awake: follows the lid. */
     wake: number;
@@ -96,7 +94,7 @@ export function createScreen(images: { billion: HTMLImageElement; home: HTMLImag
         code(s) {
             g.fillStyle = "#0b0c10";
             g.fillRect(0, 0, W, H);
-            const at = typeCode(Math.floor(within("code", s.d) * 340));
+            const at = typeCode(Math.floor(s.c * 340));
             if (Math.floor(s.t * 2) % 2) {
                 g.fillStyle = "#f3f1ec";
                 g.fillRect(at.x + 2, at.y - 26, 14, 32);
@@ -111,7 +109,7 @@ export function createScreen(images: { billion: HTMLImageElement; home: HTMLImag
             g.fillStyle = "rgba(20,22,28,0.5)";
             g.font = `400 24px ${SANS}`;
             g.fillText("Period 3 starts in 4 min", 64, 130);
-            const k = within("school", s.d);
+            const k = s.c;
             const rows = ["Period 1", "Period 2", "Period 3", "Period 4", "Lunch", "Period 5"];
             rows.forEach((row, i) => {
                 const y = 170 + i * 72;
@@ -174,7 +172,7 @@ export function createScreen(images: { billion: HTMLImageElement; home: HTMLImag
             g.fillStyle = "#f3f1ec";
             g.fillRect(14, -6, 26, 12);
             g.restore();
-            const level = 1 + Math.floor(within("robot", s.d) * 4) % 4;
+            const level = 1 + Math.floor(s.c * 4) % 4;
             g.fillStyle = "#f3f1ec";
             g.font = `600 30px ${SANS}`;
             g.fillText("Elevator", 724, 120);
