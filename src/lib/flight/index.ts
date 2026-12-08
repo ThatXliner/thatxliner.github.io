@@ -1,0 +1,638 @@
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { loadLaptop } from "./laptop";
+import { createScreen } from "./screen";
+import { createSound } from "./sound";
+import { approach, clamp01, easeOut, inOut, lerp, smooth, span, type ChapterId } from "./timeline";
+import type { ScreenHint, Shot, WorldContext, WorldFrame, WorldInstance, WorldSound } from "./worlds/contract";
+import { VARIANTS, type Stop, type VariantId } from "./worlds/registry";
+
+/** Scroll smoothing: a critically damped spring, so each wheel notch changes acceleration, not speed. */
+const SPRING = 42;
+const DAMPING = 2 * Math.sqrt(SPRING);
+/** Scroll progress spent at rest, opening the laptop, before the first flight. */
+const INTRO = 0.06;
+/** The part of each world's scroll spent diving into the screen. */
+const DIVE = 0.24;
+/** The last part of each dive, over which the next world fades up over the screen filling the frame. */
+const HANDOFF = [0.78, 1] as const;
+/** In the last world: flying to the landing, the dive into the photograph, the photo taking over. */
+const ENDING = { landed: 0.5, dive: [0.55, 0.86] as const, photo: [0.84, 0.9] as const };
+/** How far back the open display leans, so dives meet it square on. */
+const SCREEN_LEAN = 0.35;
+const UP = new THREE.Vector3(0, 1, 0);
+const NO_KEYS = new Float32Array(52);
+
+const loadImage = (src: string) =>
+    new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.decoding = "async";
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error(`Couldn't load ${src}`));
+        img.src = src;
+    });
+
+/**
+ * Draws a render target over the frame, tone-mapped like a normal render, at some opacity,
+ * either as it is or printed as colour halftone dots on a 45° screen.
+ */
+function createPrint(texture: THREE.Texture) {
+    const material = new THREE.ShaderMaterial({
+        uniforms: { map: { value: texture }, opacity: { value: 1 }, dots: { value: 0 }, size: { value: new THREE.Vector2(1, 1) }, cell: { value: 7 }, paper: { value: new THREE.Color(0x07080a) } },
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+        fragmentShader: /* glsl */ `
+            uniform sampler2D map; uniform float opacity; uniform float dots; uniform vec2 size; uniform float cell; uniform vec3 paper;
+            varying vec2 vUv;
+            const float TURN = 0.7853982;
+            void main() {
+                vec3 c = texture2D(map, vUv).rgb;
+                if (dots > 0.5) {
+                    vec2 px = vUv * size;
+                    mat2 rot = mat2(cos(TURN), -sin(TURN), sin(TURN), cos(TURN));
+                    vec2 grid = rot * px / cell;
+                    vec2 at = (transpose(rot) * ((floor(grid) + 0.5) * cell)) / size;
+                    vec3 s = texture2D(map, at).rgb;
+                    float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
+                    float radius = sqrt(clamp(pow(lum, 0.6) * 1.15, 0.0, 1.0)) * 0.72;
+                    float d = length(fract(grid) - 0.5);
+                    float aa = fwidth(d);
+                    float ink = 1.0 - smoothstep(radius - aa, radius + aa, d);
+                    // Dots carry the colour under them, brightened so the hue survives the print.
+                    vec3 hue = s / max(max(s.r, max(s.g, s.b)), 1e-3);
+                    c = mix(paper, hue * min(1.0, lum * 3.0 + 0.35), ink);
+                }
+                gl_FragColor = vec4(c, opacity);
+                #include <tonemapping_fragment>
+                #include <colorspace_fragment>
+            }`,
+    });
+    const scene = new THREE.Scene();
+    scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
+    return { scene, camera: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), material };
+}
+
+/** Where the scroll has taken you: which world, how far through its share, how far down its path, and the dive. */
+interface Place {
+    index: number;
+    u: number;
+    c: number;
+    dive: number;
+}
+
+/** The laptop's place and heading in a world. */
+interface Pose {
+    at: THREE.Vector3;
+    /** Horizontal unit heading. */
+    fwd: THREE.Vector3;
+    /** The path's true tangent, for pitch. */
+    tangent: THREE.Vector3;
+}
+const pose = (): Pose => ({ at: new THREE.Vector3(), fwd: new THREE.Vector3(), tangent: new THREE.Vector3() });
+
+export async function initFlight(root: HTMLElement) {
+    const canvas = root.querySelector<HTMLCanvasElement>("[data-world]")!;
+    const cardEls = [...root.querySelectorAll<HTMLElement>("[data-card]")];
+    const rail = [...root.querySelectorAll<HTMLButtonElement>("[data-goto]")];
+    const soundButton = root.querySelector<HTMLButtonElement>("[data-sound]")!;
+    const loader = root.querySelector<HTMLElement>("[data-loader]")!;
+    const bar = root.querySelector<HTMLElement>("[data-progress]")!;
+    const home = root.querySelector<HTMLElement>("[data-home]")!;
+    const { model, billion, billionScreens, photo } = root.dataset as Record<string, string>;
+    // The full-size photograph is only seen at the very end, so it loads last.
+    const showPhoto = () => {
+        const img = home.querySelector<HTMLImageElement>("img[data-src]");
+        if (img && !img.src) img.src = img.dataset.src!;
+    };
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const coarse = matchMedia("(pointer: coarse)").matches;
+    const params = new URLSearchParams(location.search);
+    const forced = params.get("at");
+    const variantId = (params.get("worlds") ?? "literal") as VariantId;
+    const look = params.get("look") === "mix" ? "mix" : "shaded";
+    for (const button of root.querySelectorAll<HTMLButtonElement>("[data-variant]")) {
+        const [key, value] = button.dataset.variant!.split("=");
+        button.setAttribute("aria-pressed", String((key === "worlds" ? variantId : look) === value));
+        button.addEventListener("click", () => {
+            params.set(key, value);
+            params.delete("at");
+            location.search = params.toString();
+        });
+    }
+    let stops: Stop[] = VARIANTS[variantId] ?? VARIANTS.literal;
+    // ?solo=name flies one world on its own, for building and checking it.
+    const solo = params.get("solo");
+    if (solo) {
+        const found = Object.values(VARIANTS)
+            .flat()
+            .find((s) => s.module.name === solo);
+        if (found) stops = [found];
+    }
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    } catch {
+        root.classList.add("is-static");
+        showPhoto();
+        return;
+    }
+    // Checking each shader for errors asks the driver synchronously, which waits on any compile
+    // still running in parallel: a stall where a background world's first draw should be free.
+    renderer.debug.checkShaderErrors = import.meta.env.DEV;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.5 : 2));
+    renderer.toneMapping = THREE.AgXToneMapping;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    const environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 800);
+    const portalCamera = new THREE.PerspectiveCamera(40, 1, 0.01, 800);
+    const portal = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    // On the laptop's display the render target reads bottom-up; its UVs expect top-down. (Only a
+    // material's map honours repeat/offset, so the full-frame handoff below still samples it upright.)
+    portal.texture.repeat.set(1, -1);
+    portal.texture.offset.set(0, 1);
+    const portalOnScreen = portal.texture;
+    const frameTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    const print = createPrint(frameTarget.texture);
+    const handoff = createPrint(portal.texture);
+
+    // Only the laptop and the first world stand between the visitor and the first frame. The
+    // photographs follow on their own, and the later worlds are built and compiled in the background
+    // while the visitor is still in the opening (see `prepareRest` below).
+    const images = {} as WorldContext["images"];
+    // Fetched once the laptop is in, so they don't compete with it for the connection.
+    const loadImages = () =>
+        Promise.all([loadImage(billion), loadImage(photo), ...billionScreens.split("|").map(loadImage)]).then(([billionSite, homeward, ...screens]) =>
+            Object.assign(images, { billionSite, homeward, billionScreens: screens }),
+        );
+    let imagesReady: Promise<unknown> = Promise.resolve();
+    const screen = createScreen({
+        get billion() {
+            return images.billionSite;
+        },
+        get home() {
+            return images.homeward;
+        },
+    });
+    let ctx: WorldContext;
+    const worlds: WorldInstance[] = [];
+    try {
+        const laptop = await loadLaptop(model, screen.texture, (f) => bar.style.setProperty("--done", String(f * 0.8)));
+        ctx = { renderer, environment, laptop, images, mobile: coarse };
+        imagesReady = loadImages();
+        // ?at= jumps anywhere at once, so it waits for everything.
+        if (forced !== null) await imagesReady;
+        worlds.push(await stops[0].module.build(ctx));
+    } catch (error) {
+        console.error(error);
+        root.classList.add("is-static");
+        showPhoto();
+        return;
+    }
+    const { laptop } = ctx;
+    const display = laptop.display.material as THREE.MeshBasicMaterial;
+    const glow = new THREE.PointLight(0x9fc0ff, 0, 0.9, 2);
+    glow.position.set(0, 0.12, 0.12);
+    laptop.root.add(glow);
+    // The laptop draws in its own layer, so a halftoned world can be printed without it and the laptop laid on top, real.
+    const LAPTOP_LAYER = 1;
+    laptop.root.traverse((o) => o.layers.set(LAPTOP_LAYER));
+
+    const sound = createSound();
+    let motorLevel = 0;
+    const loud: WorldSound = {
+        note: (m, v) => sound.key(m, v),
+        tick: () => sound.tick(),
+        chime: (m) => sound.chime(m),
+        capture: (i) => sound.capture(i),
+        motor: (level) => (motorLevel = Math.max(motorLevel, level)),
+    };
+    const quiet: WorldSound = { note() {}, tick() {}, chime() {}, capture() {}, motor() {} };
+
+    // ---- the scroll, divided among the worlds ----
+    const weights = stops.map((s) => s.weight ?? 1);
+    const total = weights.reduce((a, b) => a + b, 0);
+    const starts = weights.map((_, i) => INTRO + ((1 - INTRO) * weights.slice(0, i).reduce((a, b) => a + b, 0)) / total);
+    const shareOf = (i: number) => ((1 - INTRO) * weights[i]) / total;
+    function placeAt(p: number): Place {
+        let index = 0;
+        while (index < stops.length - 1 && p >= starts[index + 1]) index++;
+        const u = p < INTRO ? 0 : clamp01((p - starts[index]) / shareOf(index));
+        if (worlds[index].ending) return { index, u, c: Math.sin((span(u, 0, ENDING.landed) * Math.PI) / 2), dive: inOut(span(u, ...ENDING.dive)) };
+        // Out of the last screen at speed, gliding to a stop for the next dive: a quarter sine.
+        const last = index === stops.length - 1;
+        return { index, u, c: Math.sin((span(u, 0, last ? 1 : 1 - DIVE) * Math.PI) / 2), dive: last ? 0 : inOut(span(u, 1 - DIVE, 1)) };
+    }
+    const progressOf = (chapter: ChapterId) => {
+        const i = stops.findIndex((s) => s.cards.some((k) => k.chapter === chapter));
+        if (i < 0) return null;
+        const card = stops[i].cards.find((k) => k.chapter === chapter)!;
+        // Invert the quarter-sine glide so the card is up when you arrive.
+        const c = Math.min(0.98, card.from + 0.04);
+        return starts[i] + (Math.asin(c) / (Math.PI / 2)) * (1 - DIVE) * shareOf(i);
+    };
+
+    // ---- input ----
+    const steer = { pointer: 0, keys: 0, touching: false };
+    addEventListener("pointermove", (e) => {
+        if (e.pointerType === "mouse" || steer.touching) steer.pointer = (e.clientX / innerWidth) * 2 - 1;
+    });
+    addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse") return;
+        steer.touching = true;
+        steer.pointer = (e.clientX / innerWidth) * 2 - 1;
+    });
+    const release = () => (steer.touching = false);
+    addEventListener("pointerup", release);
+    addEventListener("pointercancel", release);
+    addEventListener("keydown", (e) => {
+        if (e.target instanceof HTMLElement && e.target.closest("a, button, input")) return;
+        if (e.key === "ArrowLeft") steer.keys = Math.max(-1, steer.keys - 0.25);
+        if (e.key === "ArrowRight") steer.keys = Math.min(1, steer.keys + 0.25);
+    });
+
+    const setSound = async (on: boolean) => {
+        const now = await sound.set(on);
+        soundButton.setAttribute("aria-pressed", String(now));
+        soundButton.querySelector("[data-label]")!.textContent = now ? "Sound on" : "Sound off";
+    };
+    soundButton.addEventListener("click", () => void setSound(!sound.on));
+    if (sound.remembered()) {
+        // Browsers only start audio from a gesture: pick up the visitor's choice on their first one.
+        soundButton.dataset.waiting = "";
+        const resume = () => {
+            delete soundButton.dataset.waiting;
+            void setSound(true);
+        };
+        addEventListener("pointerdown", resume, { once: true });
+        addEventListener("keydown", resume, { once: true });
+    }
+
+    const track = root.querySelector<HTMLElement>("[data-track]")!;
+    const scrollable = () => Math.max(1, track.offsetHeight - innerHeight);
+    const scrollP = () => (forced !== null ? Number(forced) : Math.min(1, Math.max(0, (scrollY - track.offsetTop) / scrollable())));
+    const goTo = (p: number) => scrollTo({ top: track.offsetTop + p * scrollable(), behavior: reduced.matches ? "auto" : "smooth" });
+    for (const button of rail) {
+        button.addEventListener("click", () => {
+            const target = button.dataset.goto!;
+            const p = target === "top" ? 0 : target === "end" ? 1 : progressOf(target as ChapterId);
+            if (p !== null) goTo(p);
+        });
+    }
+
+    function resize() {
+        renderer.setSize(innerWidth, innerHeight, false);
+        camera.aspect = portalCamera.aspect = innerWidth / innerHeight;
+        const w = renderer.domElement.width;
+        const h = renderer.domElement.height;
+        frameTarget.setSize(w, h);
+        // The world through the screen only fills the frame as it fades out; half resolution is enough.
+        portal.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
+        const cell = 6 * renderer.getPixelRatio();
+        print.material.uniforms.size.value.set(w, h);
+        print.material.uniforms.cell.value = cell;
+        handoff.material.uniforms.size.value.set(Math.ceil(w / 2), Math.ceil(h / 2));
+        handoff.material.uniforms.cell.value = cell / 2;
+    }
+    addEventListener("resize", resize);
+    resize();
+
+    // ---- posing the laptop and the camera in a world ----
+    const right = new THREE.Vector3();
+    const lookAt = new THREE.Vector3();
+    const basis = new THREE.Matrix4();
+    const origin = new THREE.Vector3();
+    function poseOn(world: WorldInstance, c: number, offset: number, out: Pose) {
+        world.path.getPointAt(clamp01(c), out.at);
+        world.path.getTangentAt(clamp01(Math.min(c, 0.999)), out.tangent);
+        out.fwd.set(out.tangent.x, 0, out.tangent.z);
+        if (out.fwd.lengthSq() < 1e-6) out.fwd.set(0, 0, -1);
+        out.fwd.normalize();
+        right.crossVectors(out.fwd, UP).normalize();
+        out.at.addScaledVector(right, offset * world.steer);
+        return out;
+    }
+    /** Turn the laptop to fly along `fwd`: the model's screen faces +z, so its back leads. */
+    function aim(fwd: THREE.Vector3, pitch: number, bank: number) {
+        laptop.root.quaternion.setFromRotationMatrix(basis.lookAt(origin, fwd, UP));
+        laptop.tilt.rotation.set(pitch, 0, bank);
+    }
+    /** The camera for `shot`, riding with a laptop posed at `at`, trailing its steering by `lag`. */
+    function shoot(shot: Shot, at: Pose, lag: number, cam: THREE.PerspectiveCamera, narrow: number) {
+        right.crossVectors(at.fwd, UP).normalize();
+        cam.position
+            .copy(at.at)
+            .addScaledVector(at.fwd, -shot.back * narrow)
+            .addScaledVector(UP, shot.up * narrow)
+            .addScaledVector(right, shot.side * narrow - lag);
+        // The higher the camera, the more it looks down at the laptop rather than past it.
+        const high = Math.max(0, shot.up * narrow - 0.15);
+        lookAt
+            .copy(at.at)
+            .addScaledVector(at.fwd, shot.ahead)
+            .addScaledVector(UP, -0.02 - high * 0.35)
+            .addScaledVector(right, -lag * 0.7);
+        cam.fov = shot.fov + (narrow > 1 ? 14 : 0);
+        cam.updateProjectionMatrix();
+        cam.lookAt(lookAt);
+    }
+
+    function draw(world: WorldInstance, cam: THREE.Camera, target: THREE.WebGLRenderTarget | null, printed: boolean) {
+        world.scene.add(laptop.root);
+        renderer.toneMappingExposure = world.exposure;
+        cam.layers.enableAll();
+        if (!printed) {
+            renderer.setRenderTarget(target);
+            renderer.render(world.scene, cam);
+            return;
+        }
+        // The world printed as halftone, then the laptop on top of it, real.
+        cam.layers.set(0);
+        renderer.setRenderTarget(frameTarget);
+        renderer.render(world.scene, cam);
+        print.material.uniforms.dots.value = 1;
+        renderer.setRenderTarget(target);
+        renderer.render(print.scene, print.camera);
+        cam.layers.set(LAPTOP_LAYER);
+        const background = world.scene.background;
+        world.scene.background = null;
+        renderer.autoClear = false;
+        renderer.clearDepth();
+        renderer.render(world.scene, cam);
+        renderer.autoClear = true;
+        world.scene.background = background;
+        cam.layers.enableAll();
+    }
+    const printed = (w: WorldInstance) => look === "mix" && !!w.halftone;
+
+    // ---- the frame ----
+    const here = pose();
+    const there = pose();
+    const frame: WorldFrame = { c: 0, t: 0, dt: 0, still: false, laptop: here.at, heading: here.fwd, speed: 0, sound: loud };
+    const nextFrame: WorldFrame = { ...frame, laptop: there.at, heading: there.fwd, sound: quiet };
+    const screenPos = new THREE.Vector3();
+    const screenNormal = new THREE.Vector3();
+    const screenBox = new THREE.Box3();
+    const ahead = new THREE.Vector3();
+    const lastAt = new THREE.Vector3();
+    /** How many worlds, from the first, are built and prepared. */
+    let ready = 1;
+    /** When the flight last moved under the visitor's scroll. */
+    let moved = 0;
+    /** As far as the scroll may go: to the start of the dive into the first world not yet ready. */
+    const reach = () => (ready >= stops.length ? 1 : starts[ready - 1] + shareOf(ready - 1) * (1 - DIVE) - 1e-4);
+    let p = Math.min(scrollP(), reach());
+    let pv = 0;
+    let x = 0;
+    let lag = 0;
+    let first = true;
+    let lastIndex = -1;
+    let paintTick = 0;
+    let shot = false;
+    let last = performance.now();
+    let raf = 0;
+    let t = 0;
+
+    function render(now: number) {
+        const dt = Math.min((now - last) / 1000, 1 / 20);
+        last = now;
+        t += dt;
+        const still = reduced.matches;
+        const goal = Math.min(scrollP(), reach());
+        if (Math.abs(goal - p) > 1e-4 || Math.abs(pv) > 1e-4) moved = now;
+        if (forced !== null || still) {
+            p = goal;
+            pv = 0;
+        } else {
+            pv += (SPRING * (goal - p) - DAMPING * pv) * dt;
+            p += pv * dt;
+        }
+        const { index, u, c, dive } = placeAt(p);
+        const world = worlds[index];
+        const ending = !!world.ending;
+
+        // The opening: lid up, lift off the rest, camera from the opening view to the ride.
+        const rest = index === 0 ? world.rest : undefined;
+        const open = rest ? easeOut(span(p, 0.01, 0.035)) : 1;
+        const lift = rest ? inOut(span(p, 0.026, INTRO)) : 1;
+        const land = ending ? smooth(span(u, ENDING.landed - 0.16, ENDING.landed)) : 0;
+
+        const steerTarget = THREE.MathUtils.clamp(steer.pointer + steer.keys, -1, 1) * lift * (1 - land) * (1 - dive);
+        const prevX = x;
+        x = first ? steerTarget : approach(x, steerTarget, 2.2, dt);
+        const vx = ((x - prevX) * world.steer) / Math.max(dt, 1e-3);
+        // The camera follows the steering a beat late, like a follow car.
+        lag = first ? 0 : approach(lag, x * world.steer * 0.3, 1.6, dt);
+
+        poseOn(world, c, x, here);
+        if (rest && lift < 1) {
+            here.at.lerpVectors(rest.laptop, here.at, lift);
+            here.fwd.lerpVectors(rest.heading, here.fwd, lift).normalize();
+        }
+        here.at.y += still ? 0 : Math.sin(t * 0.9) * 0.003 * lift * (1 - dive) * (1 - land);
+        const speed = index === lastIndex ? here.at.distanceTo(lastAt) / Math.max(dt, 1e-3) : 0;
+        lastAt.copy(here.at);
+        lastIndex = index;
+        laptop.root.position.copy(here.at);
+        const pitch = (THREE.MathUtils.clamp(-here.tangent.y * 0.6, -0.25, 0.25) - 0.08) * lift * (1 - land) * (1 - dive);
+        const bank = still ? 0 : approach(laptop.tilt.rotation.z, THREE.MathUtils.clamp(-vx * 0.35, -0.1, 0.1) * lift, 3, dt);
+        aim(here.fwd, pitch, bank);
+        laptop.setLid(open);
+        glow.intensity = open * 0.6;
+
+        Object.assign(frame, { c, t, dt, still, speed, sound: loud });
+        motorLevel *= Math.exp(-6 * dt);
+        const hint: ScreenHint = world.update(frame);
+
+        // Camera: the opening view, the ride, the dive into the screen.
+        const narrow = camera.aspect < 0.8 ? 1.5 : 1;
+        shoot(world.shot(c), here, lag, camera, narrow);
+        if (rest && lift < 1) {
+            const chase = inOut(span(p, 0.024, INTRO));
+            ahead.copy(lookAt);
+            camera.position.lerpVectors(rest.camera, camera.position, chase);
+            camera.fov = lerp(38 + (narrow > 1 ? 14 : 0), camera.fov, chase);
+            camera.updateProjectionMatrix();
+            camera.lookAt(ahead.lerpVectors(rest.target, ahead, chase));
+        }
+        if (dive > 0) {
+            // Square on to the display, stopping where it covers the frame.
+            laptop.root.updateMatrixWorld(true);
+            screenBox.setFromObject(laptop.display).getCenter(screenPos);
+            screenNormal.set(0, Math.sin(SCREEN_LEAN), Math.cos(SCREEN_LEAN)).applyQuaternion(laptop.root.quaternion);
+            const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+            const cover = Math.min((0.5 * 0.19) / tan, (0.5 * 0.29) / (tan * camera.aspect));
+            ahead.copy(lookAt);
+            camera.position.lerp(screenPos.clone().addScaledVector(screenNormal, cover), dive);
+            camera.lookAt(ahead.lerp(screenPos, dive));
+        }
+
+        // Through the screen: the next world, from exactly where the camera will be when you come out.
+        const next = !ending && dive > 0 ? worlds[index + 1] : null;
+        if (next) {
+            poseOn(next, 0, x, there);
+            Object.assign(nextFrame, { c: 0, t, dt, still, speed: 0 });
+            const nextHint = next.update(nextFrame);
+            shoot(next.shot(0), there, lag, portalCamera, narrow);
+            laptop.root.position.copy(there.at);
+            aim(there.fwd, -0.08, 0);
+            if ((paintTick = (paintTick + 1) % 2) === 0) screen.paint({ id: nextHint.screen, c: 0, t, wake: 1, keys: NO_KEYS, joined: nextHint.joined ?? 0, captured: nextHint.captured ?? 0 });
+            display.map = screen.texture;
+            draw(next, portalCamera, portal, false);
+            laptop.root.position.copy(here.at);
+            aim(here.fwd, pitch, bank);
+            display.map = portalOnScreen;
+        } else {
+            display.map = screen.texture;
+            if ((paintTick = (paintTick + 1) % 2) === 0) screen.paint({ id: hint.screen, c, t, wake: open, keys: NO_KEYS, joined: hint.joined ?? 0, captured: hint.captured ?? 0 });
+        }
+
+        draw(world, camera, null, printed(world));
+        const fade = next ? smooth(span(dive, ...HANDOFF)) : 0;
+        if (fade > 0) {
+            handoff.material.uniforms.opacity.value = fade;
+            handoff.material.uniforms.dots.value = printed(next!) ? 1 : 0;
+            renderer.toneMappingExposure = next!.exposure;
+            renderer.render(handoff.scene, handoff.camera);
+        }
+
+        // The photograph takes over the frame as the screen fills it; the shutter fires once.
+        const reveal = ending ? span(u, ...ENDING.photo) : 0;
+        home.style.setProperty("--reveal", reveal.toFixed(3));
+        home.toggleAttribute("data-visible", reveal > 0);
+        home.toggleAttribute("data-shown", reveal > 0.99);
+        if (reveal > 0.5 && !shot) {
+            shot = true;
+            sound.shutter();
+        } else if (reveal < 0.1) shot = false;
+
+        sound.update({ index, speed, lift, open, stretch: span(p, 0.03, INTRO), dive, motor: motorLevel });
+
+        const cards = stops[index].cards;
+        for (const card of cardEls) {
+            const which = card.dataset.card;
+            const on = which === "intro" ? p < 0.022 : lift > 0.9 && dive < 0.12 && reveal === 0 && cards.some((k) => k.chapter === which && c >= k.from && c < k.to);
+            card.toggleAttribute("data-on", on);
+        }
+        const current = p < INTRO ? null : reveal > 0.5 ? "end" : (cards.find((k) => c >= k.from && c < k.to)?.chapter ?? cards[0].chapter);
+        for (const button of rail) button.toggleAttribute("aria-current", button.dataset.goto === current);
+
+        first = false;
+        raf = requestAnimationFrame(render);
+    }
+
+    // Shaders compile, and textures upload, the first time a world is drawn: unprepared, that's a
+    // measured 200-400 ms freeze mid-dive. So each world is compiled and drawn once, with culling and
+    // hiding off, before the visitor can reach it. The first one while the loader is up; the rest in
+    // the background, compiled off the main thread where the browser can, and drawn off screen.
+    const warm: WorldFrame = { ...frame, c: 0, sound: quiet };
+    const warmPose = pose();
+    async function prepareWorld(world: WorldInstance, background: boolean) {
+        world.scene.traverse((o) => (o as THREE.Light).isLight && o.layers.enable(LAPTOP_LAYER));
+        // Pose first: a world's update decides what's hidden, and everything below then un-hides it to be drawn once.
+        poseOn(world, 0, 0, warmPose);
+        laptop.root.position.copy(warmPose.at);
+        aim(warmPose.fwd, 0, 0);
+        world.update(warm);
+        shoot(world.shot(0), warmPose, 0, camera, 1);
+        if (background) {
+            // Both ways a world is drawn: into a render target (through the screen, or to be printed) and to the canvas.
+            world.scene.add(laptop.root);
+            camera.layers.enableAll();
+            renderer.setRenderTarget(portal);
+            const throughScreen = renderer.compileAsync(world.scene, camera);
+            renderer.setRenderTarget(null);
+            await Promise.all([throughScreen, renderer.compileAsync(world.scene, camera)]);
+            // The render loop moved the laptop and camera meanwhile.
+            laptop.root.position.copy(warmPose.at);
+            aim(warmPose.fwd, 0, 0);
+            shoot(world.shot(0), warmPose, 0, camera, 1);
+        }
+        // Hidden things too (a flock that hasn't arrived yet), or they upload the moment they appear.
+        const culled: THREE.Object3D[] = [];
+        const hidden: THREE.Object3D[] = [];
+        const offMaterials: THREE.Material[] = [];
+        const empty: [THREE.InstancedMesh, number][] = [];
+        world.scene.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            for (const m of [mesh.material ?? []].flat()) {
+                if (!m.visible) {
+                    m.visible = true;
+                    offMaterials.push(m);
+                }
+            }
+            if (o instanceof THREE.InstancedMesh && o.count === 0) {
+                empty.push([o, o.count]);
+                o.count = Math.min(1, o.instanceMatrix.count);
+            }
+            if (o.frustumCulled) {
+                o.frustumCulled = false;
+                culled.push(o);
+            }
+            if (!o.visible) {
+                o.visible = true;
+                hidden.push(o);
+            }
+        });
+        const map = display.map;
+        display.map = portalOnScreen;
+        draw(world, camera, portal, false);
+        display.map = screen.texture;
+        // In the background, never to the canvas: that frame would show.
+        if (!background) {
+            draw(world, camera, null, printed(world));
+            if (look === "mix") draw(world, camera, null, false);
+        } else if (printed(world)) draw(world, camera, portal, true);
+        display.map = map;
+        for (const o of culled) o.frustumCulled = true;
+        for (const o of hidden) o.visible = false;
+        for (const m of offMaterials) m.visible = false;
+        for (const [o, count] of empty) o.count = count;
+        world.update(warm);
+    }
+    /** Lets a frame through. */
+    const breathe = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    /**
+     * Waits for a moment the visitor won't see a dropped frame: the flight holding still, or held
+     * up at the dive into a world that isn't ready (where waiting longer only holds it up more).
+     * Building a world can take a few hundred milliseconds of the main thread.
+     */
+    async function calm() {
+        do await breathe();
+        while (performance.now() - moved < 160 && p < reach() - 0.002);
+    }
+    async function prepareRest() {
+        await imagesReady;
+        for (let i = worlds.length; i < stops.length; i++) {
+            await calm();
+            const world = await stops[i].module.build(ctx);
+            worlds.push(world);
+            await calm();
+            await prepareWorld(world, true);
+            ready = i + 1;
+            (window as unknown as { __flightPrepared: number }).__flightPrepared = ready;
+        }
+        showPhoto();
+    }
+
+    await prepareWorld(worlds[0], false);
+    const remaining = prepareRest().catch((error) => console.error(error));
+    if (forced !== null) await remaining;
+    handoff.material.uniforms.opacity.value = 0;
+    renderer.render(handoff.scene, handoff.camera);
+    root.classList.add("is-ready");
+    loader.setAttribute("aria-busy", "false");
+    raf = requestAnimationFrame(render);
+    document.addEventListener("visibilitychange", () => {
+        sound.suspend(document.hidden);
+        if (document.hidden) cancelAnimationFrame(raf);
+        else {
+            last = performance.now();
+            raf = requestAnimationFrame(render);
+        }
+    });
+    (window as unknown as { __flightReady: boolean }).__flightReady = true;
+}
