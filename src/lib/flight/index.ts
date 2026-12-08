@@ -104,6 +104,9 @@ const mixRide = (a: Ride, b: Ride, t: number): Ride => ({
 });
 
 const FLIGHT = 1 - INTRO - OUTRO;
+/** Scroll smoothing: stiffness, and the damping that makes it critical (no overshoot). */
+const SPRING = 42;
+const DAMPING = 2 * Math.sqrt(SPRING);
 const CRUISE = LANDING - 30;
 /** Scroll progress at which the laptop is `d` metres down the road, while cruising. */
 const progressAt = (d: number) => INTRO + (Math.min(d, CRUISE) / CRUISE) * FLIGHT;
@@ -262,6 +265,10 @@ export async function initFlight(root: HTMLElement) {
     const screenBox = new THREE.Box3();
     const v = new THREE.Vector3();
     let p = scrollP();
+    let pv = 0;
+    let paintTick = 0;
+    let camX = 0;
+    let first2 = true;
     let x = 0;
     let first = true;
     let lastD = 0;
@@ -277,7 +284,15 @@ export async function initFlight(root: HTMLElement) {
         last = now;
         timer.t += dt;
         const still = reduced.matches;
-        p = forced !== null || still ? scrollP() : approach(p, scrollP(), 4.5, dt);
+        // A critically damped spring rather than an exponential chase: each wheel notch changes the
+        // acceleration, not the speed, so the flight never lurches between notches.
+        if (forced !== null || still) {
+            p = scrollP();
+            pv = 0;
+        } else {
+            pv += (SPRING * (scrollP() - p) - DAMPING * pv) * dt;
+            p += pv * dt;
+        }
         const d = distanceAt(p);
         const speed = Math.abs(d - lastD) / Math.max(dt, 1e-3);
         lastD = d;
@@ -293,19 +308,19 @@ export async function initFlight(root: HTMLElement) {
         const dive = inOut(span(p, DIVE[0], DIVE[1]));
 
         const ride = blendByChapter(RIDE, d, mixRide, 16);
-        const weave = Math.sin(d * 0.55) * 0.15 * lift * (1 - land);
-        const target = (steer.pointer * 0.42 + steer.keys * 0.42) * lift * (1 - land) + weave;
+        const target = (steer.pointer * 0.42 + steer.keys * 0.42) * lift * (1 - land);
         // On the first frame (say, a reload halfway down) start where the laptop should be, not swinging in from the middle.
         const prevX = first ? target : x;
-        x = first ? target : approach(x, target, 3.2, dt);
+        x = first ? target : approach(x, target, 2.2, dt);
         first = false;
         frame.vx = (x - prevX) / Math.max(dt, 1e-3);
-        const bob = still ? 0 : Math.sin(timer.t * 1.7) * 0.006;
+        const bob = still ? 0 : Math.sin(timer.t * 0.9) * 0.003;
         const hover = lerp(KEY_H + 0.001, ride.hover + bob, lift * (1 - land));
         laptopPos.set(x, hover, -0.09 - d);
         laptop.root.position.copy(laptopPos);
-        laptop.tilt.rotation.z = still ? 0 : approach(laptop.tilt.rotation.z, -frame.vx * 0.5 * lift, 6, dt);
-        laptop.tilt.rotation.x = still ? 0 : lift * (1 - land) * (-0.12 + Math.sin(timer.t * 1.3) * 0.02 - Math.min(0.12, speed * 0.008));
+        // A gentle lean into turns, never more than about 6°, and a steady nose-down attitude.
+        laptop.tilt.rotation.z = still ? 0 : approach(laptop.tilt.rotation.z, THREE.MathUtils.clamp(-frame.vx * 0.35, -0.1, 0.1) * lift, 3, dt);
+        laptop.tilt.rotation.x = -0.08 * lift * (1 - land);
         laptop.setLid(open);
 
         // The keys sing where the laptop flies over a piano stretch of road.
@@ -356,8 +371,11 @@ export async function initFlight(root: HTMLElement) {
         // On a portrait screen the piano needs a step back to fit the laptop and some keys either side.
         pianoPos.set(0.12, 0.44 * narrow * narrow, 0.3 * narrow * narrow);
         pianoLook.set(laptopPos.x * 0.5, laptopPos.y * 0.5, -0.1);
-        ridePos.set(x * 0.6 + steer.pointer * 0.04, hover + ride.up * narrow, laptopPos.z + ride.back * narrow);
-        rideLook.set(x * 0.4, hover - 0.02, laptopPos.z - ride.ahead);
+        // The camera trails the laptop sideways a little later than the laptop moves, like a follow car.
+        camX = first2 ? x : approach(camX, x, 1.6, dt);
+        first2 = false;
+        ridePos.set(camX * 0.7, hover + ride.up * narrow, laptopPos.z + ride.back * narrow);
+        rideLook.set(camX * 0.5, hover - 0.02, laptopPos.z - ride.ahead);
         camPos.lerpVectors(pianoPos, ridePos, chase);
         camLook.lerpVectors(pianoLook, rideLook, chase);
         const fov = lerp(38, ride.fov, chase) + (narrow > 1 ? 14 : 0);
@@ -374,7 +392,6 @@ export async function initFlight(root: HTMLElement) {
         camera.updateProjectionMatrix();
         camera.position.copy(camPos);
         camera.lookAt(camLook);
-        if (!still) camera.rotation.z += laptop.tilt.rotation.z * 0.25 * chase * (1 - dive);
 
         // The photograph takes over the frame as the screen fills it; the shutter fires once.
         const reveal = span(p, DIVE[1] - 0.012, DIVE[1] + 0.006);
@@ -387,7 +404,8 @@ export async function initFlight(root: HTMLElement) {
         } else if (reveal < 0.1) shot = false;
 
         sound.update({ d, p, speed, lift, open, stretch, motor });
-        screen.paint({ d, t: timer.t, wake: open, keys: road.pressed, joined: flock.joinedCount(d), captured });
+        // The screen is a 1024 px canvas uploaded as a texture: 30 fps is plenty for what's on it, and halves the upload.
+        if ((paintTick = (paintTick + 1) % 2) === 0) screen.paint({ d, t: timer.t, wake: open, keys: road.pressed, joined: flock.joinedCount(d), captured });
 
         const chapter = chapterAt(d);
         for (const card of cards) {
