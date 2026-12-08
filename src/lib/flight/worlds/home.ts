@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import type { Shot, WorldModule } from "./contract";
-import { fbm, pathThrough, random, skyScene, sunlight } from "./kit";
+import { canvasTexture, fbm, pathThrough, random, skyScene, sunlight } from "./kit";
 
 /**
  * Home. The last world, built from the Homeward photograph: a dry hillside at dusk, a trail
@@ -93,23 +93,33 @@ export const literal: WorldModule = {
         ground.receiveShadow = true;
         scene.add(ground);
 
-        // Dry grass: short instanced tufts across the slope, thicker off the trail.
-        const rand = random(7);
-        const tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(0.025, 0.28, 3).translate(0, 0.14, 0), new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 1 }), ctx.mobile ? 6000 : 20000);
-        const dummy = new THREE.Object3D();
-        for (let i = 0; i < tufts.count; i++) {
-            const x = (rand() - 0.5) * 60;
-            const z = 8 - rand() * 110;
-            const offTrail = Math.abs(x) < 1.6 ? 0.2 : 1;
-            dummy.position.set(x, height(x, z) - 0.05, z);
-            dummy.rotation.set((rand() - 0.5) * 0.4, rand() * 6, (rand() - 0.5) * 0.4);
-            dummy.scale.set(1, (0.6 + rand()) * offTrail, 1);
-            dummy.updateMatrix();
-            tufts.setMatrixAt(i, dummy.matrix);
-        }
-        tufts.receiveShadow = true;
-        scene.add(tufts);
+        // Dry grass as fine strokes in the ground's own texture: it reads as grass at every distance, which instanced blades didn't.
+        const grassRand = random(7);
+        const grass = canvasTexture(
+            512,
+            512,
+            (g, w, h) => {
+                g.fillStyle = "#b8b0a8";
+                g.fillRect(0, 0, w, h);
+                for (let i = 0; i < 9000; i++) {
+                    const x = grassRand() * w;
+                    const y = grassRand() * h;
+                    const l = 4 + grassRand() * 10;
+                    const a = -Math.PI / 2 + (grassRand() - 0.5) * 0.9;
+                    const v = 150 + grassRand() * 105;
+                    g.strokeStyle = `rgba(${v},${v * 0.9},${v * 0.78},0.55)`;
+                    g.lineWidth = 0.8 + grassRand() * 0.8;
+                    g.beginPath();
+                    g.moveTo(x, y);
+                    g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+                    g.stroke();
+                }
+            },
+            { repeat: [90, 90] },
+        );
+        (ground.material as THREE.MeshStandardMaterial).map = grass;
 
+        const rand = random(9);
         // The oaks: two big ones framing the crest, as in the photograph, and more down the slope.
         const trees: { at: THREE.Vector3; size: number }[] = [
             { at: new THREE.Vector3(-11, 0, crest + 4), size: 7.5 },
@@ -118,7 +128,9 @@ export const literal: WorldModule = {
         for (let i = 0; i < 46; i++) {
             const side = i % 2 ? 1 : -1;
             const z = 4 - rand() * 108;
-            trees.push({ at: new THREE.Vector3(side * (7 + rand() * 40), 0, z), size: 2.5 + rand() * 4 });
+            // Kept wide of the trail near the start, where the camera comes down out of the sky.
+            const clear = z > -35 ? 12 : 7;
+            trees.push({ at: new THREE.Vector3(side * (clear + rand() * 40), 0, z), size: 2.5 + rand() * 4 });
         }
         for (const t of trees) t.at.y = height(t.at.x, t.at.z) - 0.2;
         forest(scene, trees, 11);

@@ -1,5 +1,8 @@
-import { placeholder } from "./placeholder";
+import type { WorldModule } from "./contract";
+import { build as buildBig } from "./code/big";
+import { build as buildDream } from "./code/dream";
+import { build as buildLiteral } from "./code/literal";
 
-export const literal = placeholder("code-literal", "code", 0x102040);
-export const dream = placeholder("code-dream", "code", 0x102040);
-export const big = placeholder("code-big", "code", 0x102040);
+export const literal: WorldModule = { name: "code-literal", build: buildLiteral };
+export const dream: WorldModule = { name: "code-dream", build: buildDream };
+export const big: WorldModule = { name: "code-big", build: buildBig };

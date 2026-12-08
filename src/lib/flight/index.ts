@@ -492,11 +492,57 @@ export async function initFlight(root: HTMLElement) {
         raf = requestAnimationFrame(render);
     }
 
-    // Warm every world's shaders up before showing anything, so the first dive doesn't hitch.
+    // Draw every world once, both ways it's ever drawn (through the screen into the portal target,
+    // and full-frame), with culling off, while the loader is still up. Otherwise the GPU compiles
+    // each world's shaders and uploads its textures mid-dive: a measured 200-400 ms freeze, twice per world.
+    const warm: WorldFrame = { ...frame, c: 0, sound: quiet };
     for (const world of worlds) {
-        world.scene.add(laptop.root);
-        renderer.compile(world.scene, camera);
+        // Pose first: a world's update decides what's hidden, and everything below then un-hides it to be drawn once.
+        poseOn(world, 0, 0, here);
+        laptop.root.position.copy(here.at);
+        aim(here.fwd, 0, 0);
+        world.update(warm);
+        // Hidden things too (a flock that hasn't arrived yet), or they compile the moment they appear.
+        const culled: THREE.Object3D[] = [];
+        const hidden: THREE.Object3D[] = [];
+        const offMaterials: THREE.Material[] = [];
+        const empty: [THREE.InstancedMesh, number][] = [];
+        world.scene.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            for (const m of [mesh.material ?? []].flat()) {
+                if (!m.visible) {
+                    m.visible = true;
+                    offMaterials.push(m);
+                }
+            }
+            if (o instanceof THREE.InstancedMesh && o.count === 0) {
+                empty.push([o, o.count]);
+                o.count = Math.min(1, o.instanceMatrix.count);
+            }
+            if (o.frustumCulled) {
+                o.frustumCulled = false;
+                culled.push(o);
+            }
+            if (!o.visible) {
+                o.visible = true;
+                hidden.push(o);
+            }
+        });
+        shoot(world.shot(0), here, 0, camera, 1);
+        display.map = portalOnScreen;
+        draw(world, camera, portal, false);
+        display.map = screen.texture;
+        draw(world, camera, null, printed(world));
+        if (look === "mix") draw(world, camera, null, false);
+        for (const o of culled) o.frustumCulled = true;
+        for (const o of hidden) o.visible = false;
+        for (const m of offMaterials) m.visible = false;
+        for (const [o, count] of empty) o.count = count;
+        world.update(warm);
+        await new Promise((resolve) => requestAnimationFrame(resolve));
     }
+    handoff.material.uniforms.opacity.value = 0;
+    renderer.render(handoff.scene, handoff.camera);
     root.classList.add("is-ready");
     loader.setAttribute("aria-busy", "false");
     raf = requestAnimationFrame(render);
