@@ -1482,21 +1482,6 @@ a.n-receipt:hover {
     white-space: nowrap;
 }
 
-/* The backdrop field sits behind everything; the page's content and footer stack above it. */
-.n-field {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 0;
-    pointer-events: none;
-}
-main,
-.site-footer {
-    position: relative;
-    z-index: 1;
-}
-
 /* Long enough to assemble the camera, turn it to you, go into the lens and take the picture. */
 .n-gear {
     height: 400svh;

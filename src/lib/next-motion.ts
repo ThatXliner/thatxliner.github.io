@@ -1,4 +1,3 @@
-import { initField } from "./next-field";
 import { motionEnabled } from "./motion";
 import { nameOutline } from "../data/name-outline";
 import { ICONS } from "./stop-icons";
@@ -415,8 +414,6 @@ export function initNext() {
     document.querySelectorAll<HTMLElement>("[data-path]").forEach((s) => scenes.push(pathScene(s)));
     document.querySelectorAll<HTMLElement>("[data-fit]").forEach(fitText);
     reveals();
-    const field = document.querySelector<HTMLCanvasElement>("[data-field-canvas]");
-    if (field) initField(field);
     // The camera's models are a few megabytes, so they load when the section is a couple of screens away.
     const gear = document.querySelector<HTMLElement>("[data-gear]");
     if (gear) {
