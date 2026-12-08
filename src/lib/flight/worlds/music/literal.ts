@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { WorldModule } from "../contract";
 import { canvasTexture, pathThrough, random, skyScene, sunlight } from "../kit";
+import { buildHall } from "./hall";
 import { lightShaft, motes, pentatonic, restKeyboard, track } from "./shared";
 
 /**
@@ -94,7 +95,8 @@ export const literal: WorldModule = {
     async build(ctx) {
         const rand = random(17);
         const { scene } = skyScene({ top: 0x0a0605, horizon: 0x1c0f08, bottom: 0x0a0605 });
-        scene.fog = new THREE.FogExp2(0x2a170b, 0.0052);
+        const fog = new THREE.FogExp2(0x2a170b, 0.0046);
+        scene.fog = fog;
         scene.environment = ctx.environment;
         scene.environmentIntensity = 0.5;
 
@@ -256,10 +258,6 @@ export const literal: WorldModule = {
             leg.position.set(x, -6 - 18, z);
             scene.add(leg);
         }
-        const stage = new THREE.Mesh(new THREE.CircleGeometry(900, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1c0f08, roughness: 0.4, metalness: 0.1 }));
-        stage.position.y = STAGE_Y;
-        stage.receiveShadow = true;
-        scene.add(stage);
         const pool = new THREE.Mesh(
             new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2),
             new THREE.MeshBasicMaterial({
@@ -315,73 +313,9 @@ export const literal: WorldModule = {
         restLamp.position.set(REST_X - 0.5, 0.9, 1.2);
         scene.add(restLamp);
 
-        // The hall: rows of seats in warm darkness, facing the piano.
-        const rows = 13;
-        const cols = ctx.mobile ? 11 : 23;
-        const seatCount = rows * cols;
-        const cushion = new THREE.InstancedMesh(new THREE.BoxGeometry(13, 3.5, 13), new THREE.MeshStandardMaterial({ color: 0x3d0b12, roughness: 0.95 }), seatCount);
-        const backrest = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 13, 13), new THREE.MeshStandardMaterial({ color: 0x30090f, roughness: 0.95 }), seatCount);
-        let s = 0;
-        for (let r = 0; r < rows; r++) {
-            for (let k = 0; k < cols; k++) {
-                const gap = k >= cols / 2 ? 9 : 0;
-                const z = (k - (cols - 1) / 2) * 18 + (k >= cols / 2 ? gap : -gap) - 10;
-                const x = 130 + r * 28;
-                const y = STAGE_Y + 3 + r * 3.2;
-                dummy.rotation.set(0, 0, 0);
-                dummy.scale.set(1, 1, 1);
-                dummy.position.set(x, y, z);
-                dummy.updateMatrix();
-                cushion.setMatrixAt(s, dummy.matrix);
-                dummy.position.set(x + 6.5, y + 8, z);
-                dummy.updateMatrix();
-                backrest.setMatrixAt(s, dummy.matrix);
-                s++;
-            }
-        }
-        cushion.receiveShadow = backrest.receiveShadow = true;
-        scene.add(cushion, backrest);
-        // Rake under the seats, so the floor reads as a hall and not a void.
-        const steps = new THREE.InstancedMesh(new THREE.BoxGeometry(28, 1, 700), new THREE.MeshStandardMaterial({ color: 0x2a1410, roughness: 0.9 }), rows);
-        for (let r = 0; r < rows; r++) {
-            const top = STAGE_Y + 1.2 + r * 3.2;
-            dummy.position.set(130 + r * 28, (top + STAGE_Y) / 2 - 20, -10);
-            dummy.scale.set(1, top - STAGE_Y + 40, 1);
-            dummy.updateMatrix();
-            steps.setMatrixAt(r, dummy.matrix);
-        }
-        dummy.scale.set(1, 1, 1);
-        steps.receiveShadow = true;
-        scene.add(steps);
-
-        // Sconces along the back of the hall, and the stage lights hanging over the piano.
-        const sconces = new THREE.InstancedMesh(new THREE.SphereGeometry(3, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb870, fog: false }), 36);
-        for (let i = 0; i < 36; i++) {
-            dummy.position.set(520, -4 + (i % 3) * 22, (Math.floor(i / 3) - 5.5) * 60);
-            dummy.updateMatrix();
-            sconces.setMatrixAt(i, dummy.matrix);
-        }
-        scene.add(sconces);
         const beamTarget = new THREE.Vector3(-4, 0, -60);
         const up = new THREE.Vector3(0, 1, 0);
-        const beamDir = new THREE.Vector3();
-        const lamps: THREE.Vector3[] = [];
-        for (let i = 0; i < 5; i++) {
-            const source = new THREE.Vector3(70 + i * 26, 240, -150 + i * 55);
-            lamps.push(source);
-            const shaft = lightShaft(source.distanceTo(beamTarget), 34 - i * 3, 0xffd7a0, 0.45);
-            beamDir.copy(source).sub(beamTarget).normalize();
-            shaft.quaternion.setFromUnitVectors(up, beamDir);
-            shaft.position.copy(beamTarget).lerp(source, 0.5);
-            scene.add(shaft);
-        }
-        const lampMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(5, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff0d0, fog: false }), lamps.length);
-        lamps.forEach((l, i) => {
-            dummy.position.copy(l);
-            dummy.updateMatrix();
-            lampMesh.setMatrixAt(i, dummy.matrix);
-        });
-        scene.add(lampMesh);
+        buildHall(scene, { stageY: STAGE_Y, mobile: ctx.mobile, beamTarget });
 
         // Light shafts coming in over the rim, falling across the strings, with dust turning in them.
         const floorHits: [number, number][] = [
@@ -416,29 +350,34 @@ export const literal: WorldModule = {
             [-3, 19, -111],
             [8, 29, -106],
             [32, 41, -98],
-            [56, 52, -92],
-            [88, 78, -84],
+            [62, 44, -92],
+            [110, 46, -86],
+            [170, 46, -78],
+            [235, 42, -70],
         ];
         const path = pathThrough(pts);
 
+        // The laptop is 0.31 m; the camera stays 1.5 to 3 m from it so it reads, and the piano
+        // towers around it. The two wide reveals are short.
         const shot = track([
-            [0, { back: 9, up: 4.5, side: 3, ahead: 9, fov: 56 }],
-            [0.1, { back: 6, up: 2.6, side: 3.5, ahead: 8, fov: 52 }],
-            [0.22, { back: 3.4, up: 1.3, side: 1.8, ahead: 6, fov: 46 }],
-            [0.45, { back: 4.2, up: 1.4, side: -2.2, ahead: 9, fov: 46 }],
-            [0.68, { back: 6.5, up: 2.2, side: 2.6, ahead: 12, fov: 50 }],
-            [0.74, { back: 7, up: 3, side: -2.5, ahead: 10, fov: 50 }],
-            [0.82, { back: 1, up: 4, side: 9, ahead: 1, fov: 48 }],
-            [0.89, { back: -8, up: 4, side: 5, ahead: -8, fov: 50 }],
-            [0.95, { back: 0, up: 4, side: -9, ahead: 1, fov: 48 }],
-            [1, { back: 5, up: 2.2, side: -1, ahead: 6, fov: 44 }],
+            [0, { back: 2.6, up: 1.2, side: -1.0, ahead: 4, fov: 50 }],
+            [0.06, { back: 1.6, up: 0.7, side: -1.0, ahead: 4.5, fov: 48 }],
+            [0.14, { back: 1.3, up: 0.4, side: -0.9, ahead: 5, fov: 46 }],
+            [0.2, { back: 1.5, up: 0.5, side: 1.0, ahead: 5, fov: 46 }],
+            [0.25, { back: 3.4, up: 1.7, side: -2.2, ahead: 7, fov: 56 }],
+            [0.3, { back: 1.4, up: 0.5, side: -1.2, ahead: 6, fov: 46 }],
+            [0.37, { back: 2.2, up: 0.9, side: -1.6, ahead: 10, fov: 52 }],
+            [0.46, { back: 2.6, up: 1.1, side: -1.8, ahead: 14, fov: 54 }],
+            [0.6, { back: 2.0, up: 0.8, side: -1.2, ahead: 14, fov: 50 }],
+            [0.8, { back: 2.2, up: 1.0, side: -1.4, ahead: 16, fov: 52 }],
+            [1, { back: 2.2, up: 0.9, side: -1.0, ahead: 14, fov: 48 }],
         ]);
 
         let lastSound = -1;
         let activeUntil = 0;
         return {
             scene,
-            exposure: 1.35,
+            exposure: 1.2,
             path,
             steer: 2.2,
             shot,
@@ -451,6 +390,11 @@ export const literal: WorldModule = {
             },
             update(f) {
                 light.follow(f.laptop);
+                // Out in the hall the sun goes and the house lights are low; the fog thins so the room reads.
+                const out = THREE.MathUtils.smoothstep(f.laptop.x, 30, 110);
+                fog.density = THREE.MathUtils.lerp(0.0046, 0.0013, out);
+                light.sun.intensity = THREE.MathUtils.lerp(4.2, 0.25, out);
+                light.hemi.intensity = THREE.MathUtils.lerp(1.0, 0.22, out);
                 glow.position.set(f.laptop.x + 5, f.laptop.y + 7, f.laptop.z - 3);
                 if (!f.still) dust.uniforms.time.value = f.t;
                 // Hammers rise and strike under the laptop as it passes over the row.

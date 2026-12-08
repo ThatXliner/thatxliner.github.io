@@ -34,8 +34,9 @@ export function shares(pts: P3[]) {
 export const literal: WorldModule = {
     name: "billion-literal",
     async build(ctx): Promise<WorldInstance> {
-        const { scene } = skyScene({ top: DUSK.top, horizon: DUSK.horizon, bottom: DUSK.bottom, fog: [60, 440], sun: { dir: new THREE.Vector3(-0.7, 0.05, -0.6), color: DUSK.sun, size: 0.02 } });
+        const { scene } = skyScene({ top: DUSK.top, horizon: DUSK.horizon, bottom: DUSK.bottom, fog: [90, 500], sun: { dir: new THREE.Vector3(-0.7, 0.05, -0.6), color: DUSK.sun, size: 0.02 } });
         const hall = buildHall(scene, ctx, { grate: false });
+        (scene.fog as THREE.Fog).color.set(0xc4766f);
 
         const pts = hallApproach();
         const helixStart = pts.length;

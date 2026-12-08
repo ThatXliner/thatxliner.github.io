@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { WorldContext, WorldFrame } from "../contract";
-import { random } from "../kit";
+import { canvasTexture, random } from "../kit";
 import { buildCity } from "./city";
 import { glowPoints } from "./common";
 import * as M from "./materials";
@@ -133,12 +133,20 @@ export function buildHall(scene: THREE.Scene, ctx: WorldContext, opts: HallOptio
     );
     floor.rotation.x = -Math.PI / 2;
     place(floor, true, true);
+    const hiddenInMirror: THREE.Object3D[] = [];
     let mirror: Reflector | null = null;
     if (!mobile) {
         mirror = new Reflector(floorGeo, { color: 0xd8d0c4, textureWidth: 1024, textureHeight: 1024, clipBias: 0.003, multisample: 2 });
         mirror.rotation.x = -Math.PI / 2;
         mirror.position.y = -0.004;
         hall.add(mirror);
+        // The floor only needs the hall in its reflection; the city outside would double its draw calls.
+        const drawMirror = mirror.onBeforeRender;
+        mirror.onBeforeRender = function (this: THREE.Object3D, ...args: Parameters<THREE.Object3D["onBeforeRender"]>) {
+            for (const o of hiddenInMirror) o.visible = false;
+            drawMirror.apply(this, args);
+            for (const o of hiddenInMirror) o.visible = true;
+        };
     }
     const medallion = new THREE.Mesh(
         new THREE.RingGeometry(opts.grate ? GRATE_R + 0.05 : 0.01, 9.6, 96),
@@ -149,25 +157,37 @@ export function buildHall(scene: THREE.Scene, ctx: WorldContext, opts: HallOptio
     place(medallion);
 
     // ---- portico and facade ----
-    const stepMat = stone(0xd8d0c4);
+    // Static blocks are baked into one mesh per material, to keep draw calls down.
+    const stoneParts: THREE.BufferGeometry[] = [];
+    const darkParts: THREE.BufferGeometry[] = [];
+    const stepParts: THREE.BufferGeometry[] = [];
+    const bake = (parts: THREE.BufferGeometry[], g: THREE.BufferGeometry, x: number, y: number, z: number) => {
+        g.translate(x, y, z);
+        const flat = g.index ? g.toNonIndexed() : g;
+        flat.clearGroups();
+        parts.push(flat);
+    };
+    const bakeAll = (parts: THREE.BufferGeometry[], mat: THREE.Material, cast = true) => place(new THREE.Mesh(mergeGeometries(parts)!, mat), cast);
+    const bakeInstanced = (list: THREE.InstancedMesh[], mat: THREE.Material, cast: boolean, receive: boolean) => {
+        const out: THREE.BufferGeometry[] = [];
+        const m = new THREE.Matrix4();
+        for (const im of list) {
+            for (let i = 0; i < im.count; i++) {
+                im.getMatrixAt(i, m);
+                out.push(im.geometry.clone().applyMatrix4(m));
+            }
+        }
+        return place(new THREE.Mesh(mergeGeometries(out)!, mat), cast, receive);
+    };
     for (let i = 0; i < 3; i++) {
         const top = -0.3 * (i + 1) + 0.0;
-        const step = new THREE.Mesh(tiledBox(37, top - PLAZA_Y, 1.3), stepMat);
-        step.position.set(0, (top + PLAZA_Y) / 2, 4.65 + i * 1.3);
-        place(step);
+        bake(stepParts, tiledBox(37, top - PLAZA_Y, 1.3), 0, (top + PLAZA_Y) / 2, 4.65 + i * 1.3);
     }
+    bakeAll(stepParts, stone(0xd8d0c4));
     const facadeH = 13.8;
-    for (const side of [-1, 1]) {
-        const wall = new THREE.Mesh(tiledBox(13, facadeH, 1.4), stoneMat);
-        wall.position.set(side * 11, facadeH / 2, -3);
-        place(wall, true);
-    }
-    const lintel = new THREE.Mesh(tiledBox(9, 2.8, 1.4), stoneMat);
-    lintel.position.set(0, 12.4, -3);
-    place(lintel, true);
-    const roof = new THREE.Mesh(tiledBox(35.4, 2.9, 8.4), darkStone);
-    roof.position.set(0, 12.35, 0.2);
-    place(roof, true);
+    for (const side of [-1, 1]) bake(stoneParts, tiledBox(13, facadeH, 1.4), side * 11, facadeH / 2, -3);
+    bake(stoneParts, tiledBox(9, 2.8, 1.4), 0, 12.4, -3);
+    bake(darkParts, tiledBox(35.4, 2.9, 8.4), 0, 12.35, 0.2);
     const gable = new THREE.Shape();
     gable.moveTo(-17.7, 0);
     gable.lineTo(17.7, 0);
@@ -178,22 +198,14 @@ export function buildHall(scene: THREE.Scene, ctx: WorldContext, opts: HallOptio
         const uv = gableGeo.attributes.uv;
         for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 4, uv.getY(i) / 4);
     }
-    const gableMesh = new THREE.Mesh(gableGeo, stoneMat);
-    gableMesh.position.set(0, 13.8, -4);
-    place(gableMesh, true);
+    bake(stoneParts, gableGeo, 0, 13.8, -4);
     const porticoCols = new THREE.InstancedMesh(columnGeometry(10.9, 0.85), marbleWhite, 6);
     [-14.5, -9.5, -4.5, 4.5, 9.5, 14.5].forEach((x, i) => setAt(porticoCols, i, x, 0, 3.2));
-    place(porticoCols, true);
     // The nave's roof and side walls, from outside.
     const naveLen = NAVE.z0 - NAVE.z1 - 0.2;
-    for (const side of [-1, 1]) {
-        const wall = new THREE.Mesh(tiledBox(0.9, 13.5, naveLen), stoneMat);
-        wall.position.set(side * (NAVE.half + 0.45), 6.75, (NAVE.z0 + NAVE.z1) / 2);
-        place(wall, true);
-    }
-    const naveRoof = new THREE.Mesh(tiledBox(NAVE.half * 2 + 1.8, 1, naveLen), darkStone);
-    naveRoof.position.set(0, 13.0, (NAVE.z0 + NAVE.z1) / 2);
-    place(naveRoof, true);
+    const naveMidZ = (NAVE.z0 + NAVE.z1) / 2;
+    for (const side of [-1, 1]) bake(stoneParts, tiledBox(0.9, 13.5, naveLen), side * (NAVE.half + 0.45), 6.75, naveMidZ);
+    bake(darkParts, tiledBox(NAVE.half * 2 + 1.8, 1, naveLen), 0, 13.0, naveMidZ);
 
     // ---- nave interior: coffered ceiling, colonnades, tall windows, banners, lamps ----
     const ceilTex = M.cofferTexture(1, 1, 256, 256);
@@ -212,18 +224,13 @@ export function buildHall(scene: THREE.Scene, ctx: WorldContext, opts: HallOptio
         setAt(naveCols, i * 2, -7.5, 0, z);
         setAt(naveCols, i * 2 + 1, 7.5, 0, z);
     });
-    place(naveCols, true);
+    const beamParts: THREE.BufferGeometry[] = [];
     for (const side of [-1, 1]) {
-        const beam = new THREE.Mesh(tiledBox(1.7, 1.6, naveLen), new THREE.MeshStandardMaterial({ map: ashlar, color: 0xf2eadc, roughness: 0.5 }));
-        beam.position.set(side * 7.5, 9.6 + 0.8, (NAVE.z0 + NAVE.z1) / 2);
-        place(beam);
-        const cornice = new THREE.Mesh(tiledBox(2.4, 0.5, naveLen), stoneMat);
-        cornice.position.set(side * 7.5, 11.5, (NAVE.z0 + NAVE.z1) / 2);
-        place(cornice);
-        const wall = new THREE.Mesh(tiledBox(0.2, NAVE.h, naveLen), stoneMat);
-        wall.position.set(side * (NAVE.half - 0.1), NAVE.h / 2, (NAVE.z0 + NAVE.z1) / 2);
-        place(wall);
+        bake(beamParts, tiledBox(1.7, 1.6, naveLen), side * 7.5, 9.6 + 0.8, naveMidZ);
+        bake(stoneParts, tiledBox(2.4, 0.5, naveLen), side * 7.5, 11.5, naveMidZ);
+        bake(stoneParts, tiledBox(0.2, NAVE.h, naveLen), side * (NAVE.half - 0.1), NAVE.h / 2, naveMidZ);
     }
+    bakeAll(beamParts, new THREE.MeshStandardMaterial({ map: ashlar, color: 0xf2eadc, roughness: 0.5 }), false);
     const windowTex = M.windowTexture();
     const windowMat = new THREE.MeshBasicMaterial({ map: windowTex, color: new THREE.Color(1.5, 1.35, 1.2), side: THREE.DoubleSide });
     const frameMat = new THREE.MeshStandardMaterial({ color: 0x9a8e7c, roughness: 0.7, side: THREE.DoubleSide });
@@ -236,8 +243,6 @@ export function buildHall(scene: THREE.Scene, ctx: WorldContext, opts: HallOptio
             setAt(naveFrames, i * 2 + k, side * (NAVE.half - 0.22), 2.55, z, ry);
         }
     });
-    place(naveWindows, false, false);
-    place(naveFrames, false, true);
 
     // Pendant lamps along the nave.
     const lampZ = [-12.3, -24.7, -37.1];
@@ -266,14 +271,10 @@ export function buildHall(scene: THREE.Scene, ctx: WorldContext, opts: HallOptio
     );
     drum.material.shadowSide = THREE.DoubleSide;
     place(drum, true);
-    const arch = new THREE.Mesh(tiledBox(14.8, DRUM_H - 11.2, 1.2), stoneMat);
-    arch.position.set(0, (DRUM_H + 11.2) / 2, AXIS.z + R);
-    place(arch, true);
-    for (const side of [-1, 1]) {
-        const pil = new THREE.Mesh(tiledBox(1.4, 11.4, 2.0), stoneMat);
-        pil.position.set(side * 7.4, 5.7, AXIS.z + R - 0.4);
-        place(pil, true);
-    }
+    bake(stoneParts, tiledBox(14.8, DRUM_H - 11.2, 1.2), 0, (DRUM_H + 11.2) / 2, AXIS.z + R);
+    for (const side of [-1, 1]) bake(stoneParts, tiledBox(1.4, 11.4, 2.0), side * 7.4, 5.7, AXIS.z + R - 0.4);
+    bakeAll(stoneParts, stoneMat);
+    bakeAll(darkParts, darkStone);
     const wainscot = new THREE.Mesh(
         new THREE.CylinderGeometry(R - 0.12, R - 0.12, 1.3, 160, 1, true, gap / 2, Math.PI * 2 - gap).translate(AXIS.x, 0.65, AXIS.z),
         new THREE.MeshPhysicalMaterial({ color: 0x4d5a55, roughness: 0.3, clearcoat: 0.6 }),
@@ -295,7 +296,7 @@ export function buildHall(scene: THREE.Scene, ctx: WorldContext, opts: HallOptio
         const a = ((k + 0.5) * Math.PI) / 8;
         setAt(ringCols, k, AXIS.x + 16.5 * Math.sin(a), 0, AXIS.z + 16.5 * Math.cos(a));
     }
-    place(ringCols, true);
+    bakeInstanced([porticoCols, naveCols, ringCols], marbleWhite, true, true);
 
     // Attic windows glowing with the sky.
     const atticWin = new THREE.InstancedMesh(archShape(2.4, 4.2), windowMat, 16);
@@ -307,8 +308,9 @@ export function buildHall(scene: THREE.Scene, ctx: WorldContext, opts: HallOptio
         setAt(atticWin, k, x, 13.4, z, a + Math.PI);
         setAt(atticFrames, k, AXIS.x + (R - 0.22) * Math.sin(a), 13.15, AXIS.z + (R - 0.22) * Math.cos(a), a + Math.PI);
     }
-    place(atticWin, false, false);
-    place(atticFrames);
+
+    bakeInstanced([naveWindows, atticWin], windowMat, false, false);
+    bakeInstanced([naveFrames, atticFrames], frameMat, false, true);
 
     // The coffered dome, a shell inside and a skin outside, with the oculus open.
     const th0 = Math.asin(OCULUS_R / R);
@@ -378,48 +380,119 @@ export function buildHall(scene: THREE.Scene, ctx: WorldContext, opts: HallOptio
         }
     }
     place(haloMesh, false, false);
+    hiddenInMirror.push(haloMesh);
 
-    // ---- the beam of light through the oculus, and the dust in it ----
-    const beamTop = new THREE.Vector3(AXIS.x, rimY + 2.2, AXIS.z);
+    // ---- the beam of light through the oculus, ray-marched through a sheared cylinder, and the dust in it ----
+    const beamTop = new THREE.Vector3(AXIS.x, rimY - 0.3, AXIS.z);
     const beamLen = beamTop.y / Math.abs(SUN_DOWN.y);
     const beamUniforms = { uTime: { value: 0 }, uStrength: { value: 1 } };
-    const beamQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), SUN_DIR);
-    const beamMid = beamTop.clone().addScaledVector(SUN_DOWN, beamLen / 2);
-    const beamMaterial = (strength: number) =>
-        new THREE.ShaderMaterial({
-            uniforms: { ...beamUniforms, uBase: { value: strength } },
-            transparent: true,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-            side: THREE.DoubleSide,
-            vertexShader: "varying vec3 vN; varying vec3 vV; varying vec2 vUv; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
-            fragmentShader: /* glsl */ `
-                uniform float uTime; uniform float uStrength; uniform float uBase;
-                varying vec3 vN; varying vec3 vV; varying vec2 vUv;
-                void main() {
-                    float facing = abs(dot(normalize(vN), normalize(vV)));
-                    float edge = pow(facing, 1.7);
-                    float along = vUv.y;
-                    float fade = smoothstep(0.0, 0.1, along) * (0.35 + 0.65 * along);
-                    float streak = 0.72 + 0.28 * sin(vUv.x * 62.8 + sin(vUv.y * 9.0 + uTime * 0.2) * 2.0 + uTime * 0.15);
-                    float a = edge * fade * streak * uBase * uStrength;
-                    gl_FragColor = vec4(vec3(1.0, 0.76, 0.46) * a, a);
-                    #include <tonemapping_fragment>
-                    #include <colorspace_fragment>
-                }`,
-        });
-    for (const [r, s] of [
-        [OCULUS_R - 0.1, 0.55],
-        [OCULUS_R - 1.1, 0.4],
-    ]) {
-        const beam = new THREE.Mesh(new THREE.CylinderGeometry(r, r, beamLen, 56, 1, true), beamMaterial(s));
-        beam.position.copy(beamMid);
-        beam.quaternion.copy(beamQuat);
-        beam.renderOrder = 2;
-        beam.frustumCulled = false;
-        hall.add(beam);
+    const beamFloor = beamTop.clone().addScaledVector(SUN_DOWN, beamLen);
+    {
+        const sx = SUN_DOWN.x / SUN_DOWN.y;
+        const sz = SUN_DOWN.z / SUN_DOWN.y;
+        const volGeo = new THREE.CylinderGeometry(OCULUS_R * 1.3, OCULUS_R * 1.3, beamTop.y - 0.01, 40, 1, false).translate(0, (beamTop.y - 0.01) / 2 + 0.01, 0);
+        const vp = volGeo.attributes.position;
+        for (let i = 0; i < vp.count; i++) {
+            const y = vp.getY(i);
+            vp.setXYZ(i, AXIS.x + vp.getX(i) + sx * (y - beamTop.y), y, AXIS.z + vp.getZ(i) + sz * (y - beamTop.y));
+        }
+        const right = new THREE.Vector3().crossVectors(SUN_DOWN, new THREE.Vector3(0, 0, 1)).normalize();
+        const up2 = new THREE.Vector3().crossVectors(right, SUN_DOWN).normalize();
+        const volume = new THREE.Mesh(
+            volGeo,
+            new THREE.ShaderMaterial({
+                uniforms: { ...beamUniforms, uA: { value: beamTop }, uAxis: { value: SUN_DOWN.clone() }, uR: { value: OCULUS_R }, uL: { value: beamLen }, uRight: { value: right }, uUp2: { value: up2 } },
+                defines: { STEPS: mobile ? 10 : 18 },
+                transparent: true,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+                side: THREE.BackSide,
+                vertexShader: "varying vec3 vWP; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vWP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
+                fragmentShader: /* glsl */ `
+                    uniform float uTime; uniform float uStrength; uniform vec3 uA; uniform vec3 uAxis; uniform float uR; uniform float uL; uniform vec3 uRight; uniform vec3 uUp2;
+                    varying vec3 vWP;
+                    float h31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+                    float vn(vec3 x) {
+                        vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+                        return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y),
+                                   mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z);
+                    }
+                    void main() {
+                        vec3 ro = cameraPosition;
+                        vec3 rd = vWP - ro;
+                        float tEnd = length(rd);
+                        rd /= tEnd;
+                        vec3 o = ro - uA;
+                        float od = dot(o, uAxis);
+                        float dd = dot(rd, uAxis);
+                        vec3 oP = o - uAxis * od;
+                        vec3 dP = rd - uAxis * dd;
+                        float R = uR * 1.25;
+                        float a = dot(dP, dP);
+                        float b = dot(oP, dP);
+                        float c = dot(oP, oP) - R * R;
+                        float disc = b * b - a * c;
+                        if (disc <= 0.0 || a < 1e-5) discard;
+                        float sq = sqrt(disc);
+                        float t0 = max((-b - sq) / a, 0.0);
+                        float t1 = min((-b + sq) / a, tEnd);
+                        if (t1 <= t0) discard;
+                        float dt = (t1 - t0) / float(STEPS);
+                        float jit = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+                        float acc = 0.0;
+                        for (int i = 0; i < STEPS; i++) {
+                            float t = t0 + (float(i) + jit) * dt;
+                            vec3 p = o + rd * t;
+                            float u = od + dd * t;
+                            if (u < 0.0 || u > uL) continue;
+                            vec3 q = p - uAxis * u;
+                            float r = length(q);
+                            float e = uR * 0.09 + 0.012 * u;
+                            float core = 1.0 - smoothstep(uR - e, uR + e * 0.6, r);
+                            float ang = atan(dot(q, uUp2), dot(q, uRight));
+                            float ray = 0.2 + 1.6 * vn(vec3(cos(ang) * 2.6 + 5.0, sin(ang) * 2.6, u * 0.035 + uTime * 0.02));
+                            float mist = 0.65 + 0.7 * vn(p * 0.24 + vec3(uTime * 0.035, -uTime * 0.02, uTime * 0.025));
+                            float vert = smoothstep(0.0, 4.0, u) * (0.55 + 0.45 * u / uL);
+                            acc += core * ray * mist * vert * dt;
+                        }
+                        float k = 1.0 - exp(-acc * 0.028);
+                        vec3 col = mix(vec3(1.0, 0.6, 0.28), vec3(1.0, 0.82, 0.58), k) * k * 0.9 * uStrength;
+                        gl_FragColor = vec4(col, 1.0);
+                        #include <tonemapping_fragment>
+                        #include <colorspace_fragment>
+                    }`,
+            }),
+        );
+        volume.renderOrder = 2;
+        volume.frustumCulled = false;
+        hall.add(volume);
+        hiddenInMirror.push(volume);
+        // Where it lands: a soft pool of light on the marble.
+        const pool = new THREE.Mesh(
+            new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+            new THREE.MeshBasicMaterial({
+                map: canvasTexture(256, 256, (g, w) => {
+                    const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+                    gr.addColorStop(0, "rgba(255,206,150,0.95)");
+                    gr.addColorStop(0.45, "rgba(255,170,100,0.35)");
+                    gr.addColorStop(1, "rgba(255,150,80,0)");
+                    g.fillStyle = gr;
+                    g.fillRect(0, 0, w, w);
+                }),
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                opacity: 0.4,
+                toneMapped: false,
+            }),
+        );
+        pool.scale.set(OCULUS_R * 3.4, 1, OCULUS_R * 3.4);
+        pool.position.set(beamFloor.x, 0.02, beamFloor.z);
+        pool.renderOrder = 3;
+        hall.add(pool);
+        hiddenInMirror.push(pool);
     }
-    const dustCount = mobile ? 380 : 1100;
+    const dustCount = mobile ? 500 : 1800;
     const dustPos = new Float32Array(dustCount * 3);
     const dustSeed = new Float32Array(dustCount);
     {
@@ -474,6 +547,7 @@ export function buildHall(scene: THREE.Scene, ctx: WorldContext, opts: HallOptio
     const dust = new THREE.Points(dustGeo, dustMat);
     dust.frustumCulled = false;
     hall.add(dust);
+    hiddenInMirror.push(dust);
 
     // ---- the hatch in the rotunda floor, and the shaft under it ----
     const hatch: THREE.Mesh[] = [];
@@ -501,6 +575,7 @@ export function buildHall(scene: THREE.Scene, ctx: WorldContext, opts: HallOptio
     let city: ReturnType<typeof buildCity>;
     city = buildCity({ mobile, plazaY: PLAZA_Y, clearX: 48, clearZ: [-115, 78] });
     hall.add(city.group);
+    hiddenInMirror.push(city.group);
 
     // ---- light ----
     const hemi = new THREE.HemisphereLight(0xffd7ae, 0x3f3431, 0.24);
@@ -531,6 +606,7 @@ export function buildHall(scene: THREE.Scene, ctx: WorldContext, opts: HallOptio
     }
     const glow = glowPoints({ positions: new Float32Array(glints), colors: new Float32Array(glintCols), size: 1.1, maxPx: 90 });
     hall.add(glow.points);
+    hiddenInMirror.push(glow.points);
 
     return {
         group: hall,

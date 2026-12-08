@@ -35,22 +35,25 @@ function memberScreen(accent: string, seed: number) {
     return tex;
 }
 
-/** Slots in a loose V around the leader, in its frame: x right, y up, z behind (negative is ahead). */
+/** Slots in a V that fans out ahead of the leader, in its frame: x right, y up, z behind (negative is ahead). */
 const SLOTS: [number, number, number][] = [
-    [-0.8, 0.04, -0.3],
-    [0.8, 0.04, -0.3],
-    [-1.6, 0.12, -0.8],
-    [1.6, 0.12, -0.8],
-    [-2.4, 0.22, -1.3],
-    [2.4, 0.22, -1.3],
-    [0, 0.5, -1.7],
+    [-0.78, 0.02, -0.5],
+    [0.78, 0.02, -0.5],
+    [-1.56, 0.1, -1.05],
+    [1.56, 0.1, -1.05],
+    [-2.34, 0.2, -1.6],
+    [2.34, 0.2, -1.6],
+    [0, 0.62, -1.5],
 ];
 const MIDI = [76, 79, 83, 86, 88, 91, 95];
-const FIRST = 0.76;
-const GAP = 0.034;
-const ARRIVE = 0.04;
+/** The flock are copies of the leader, a little larger so the formation reads from the camera. */
+const MEMBER_SCALE = 1.3;
+const FIRST = 0.74;
+const GAP = 0.03;
+const ARRIVE = 0.05;
 
 export async function build(ctx: WorldContext): Promise<WorldInstance> {
+    // The path leans toward the school as it passes, then climbs out above the skyline.
     const path = pathThrough([
         [0, 3.4, 10],
         [-2.4, 4, -8],
@@ -59,17 +62,20 @@ export async function build(ctx: WorldContext): Promise<WorldInstance> {
         [2.4, 8.5, -64],
         [-1.5, 9, -82],
         [1.2, 8.5, -100],
-        [-1, 7.2, -118],
-        [1, 7, -136],
-        [-1.5, 8.2, -154],
-        [0.5, 10, -170],
-        [0, 16, -180],
-        [0, 34, -189],
-        [0, 60, -198],
-        [0, 88, -210],
-        [0, 108, -228],
-        [0, 118, -250],
-        [0, 122, -272],
+        [0.5, 8.2, -114],
+        [-0.6, 8.6, -126],
+        [-2.6, 9.6, -137],
+        [-6, 12.6, -147],
+        [-10, 17, -154],
+        [-14.5, 21.5, -158.5],
+        [-19, 30, -161.5],
+        [-24, 40, -168],
+        [-24, 54, -186],
+        [-21, 72, -206],
+        [-14, 90, -224],
+        [-6, 108, -240],
+        [0, 118, -258],
+        [0, 122, -276],
     ]);
     // The school stands in the block beside the path where it is halfway along.
     const row = Math.round((path.getPointAt(0.5).z - 18) / PITCH);
@@ -85,24 +91,26 @@ export async function build(ctx: WorldContext): Promise<WorldInstance> {
     });
     const scene = world.scene;
     const hall = school(7);
-    hall.position.set(-18, 0, PITCH * row + 18);
-    hall.rotation.y = Math.PI / 2;
+    hall.group.position.set(-18, 0, PITCH * row + 18);
+    hall.group.rotation.y = Math.PI / 2;
     const turf = field();
     turf.position.set(-18, 0, PITCH * (row + 1) + 18);
     const green = park(3);
     green.position.set(18, 0, PITCH * row + 18);
-    scene.add(hall, turf, green);
+    scene.add(hall.group, turf, green);
 
     const shot = shotThrough([
         [0, 1.5, 0.35, 0, 3, 46],
         [0.12, 2.4, 0.8, 1.4, 4, 50],
         [0.26, 1.7, 0.4, -1.3, 3, 44],
-        [0.37, 2.2, 0.7, 1.5, 2.5, 50],
-        [0.46, 0.4, 0.7, 3.4, -0.4, 54],
-        [0.54, 0.4, 0.9, 3.4, -0.4, 54],
-        [0.62, 2.6, 1.3, 1.0, 3, 50],
-        [0.72, 3.0, 1.2, 0, 4, 54],
-        [1, 3.2, 1.3, 0, 5, 58],
+        [0.38, 2.8, 1.5, 1.0, 4, 54],
+        [0.46, 3.0, 0.4, 1.2, 5, 58],
+        [0.54, 3.2, 0.3, 0.8, 4, 60],
+        [0.62, 3.2, 0.8, 0, 3, 56],
+        [0.72, 2.6, 0.9, 0, 2, 54],
+        [0.8, 2.0, 0.9, 0.2, 1.9, 52],
+        [0.9, 2.1, 1.0, 0, 2.1, 54],
+        [1, 2.3, 1.1, 0, 2.3, 56],
     ]);
 
     // The flock: other laptops that join one at a time above the skyline.
@@ -114,7 +122,7 @@ export async function build(ctx: WorldContext): Promise<WorldInstance> {
         root.visible = false;
         scene.add(root);
         const side = i % 2 ? 1 : -1;
-        return { root, slot: new THREE.Vector3(...slot), from: new THREE.Vector3(side * (5 + i * 0.6), 5 + (i % 3) * 1.5, -(18 + i * 2)), at: FIRST + i * GAP, landed: false, lastX: 0 };
+        return { root, slot: new THREE.Vector3(...slot), from: new THREE.Vector3(side * (6 + i * 0.5), 1.5 + (i % 3) * 1.2, -(14 + i * 2.2)), at: FIRST + i * GAP, landed: false, lastX: 0 };
     });
     const right = new THREE.Vector3();
     const pos = new THREE.Vector3();
@@ -129,6 +137,7 @@ export async function build(ctx: WorldContext): Promise<WorldInstance> {
         shot,
         update(f) {
             world.tick(f);
+            hall.update(f.t, f.still);
             const c = f.c;
             const toDusk = smooth(span(c, 0.14, 0.38));
             const toGlow = smooth(span(c, 0.6, 0.84));
@@ -153,12 +162,12 @@ export async function build(ctx: WorldContext): Promise<WorldInstance> {
                 const bob = f.still ? 0 : Math.sin(f.t * 0.9 + i * 1.7) * 0.006;
                 pos.copy(f.laptop).addScaledVector(right, lx).addScaledVector(UP, ly + bob).addScaledVector(f.heading, -lz);
                 m.root.position.copy(pos);
-                m.root.scale.setScalar(smooth(span(raw, 0, 0.12)));
+                m.root.scale.setScalar(MEMBER_SCALE * smooth(span(raw, 0, 0.12)));
                 m.root.rotation.y = Math.atan2(-f.heading.x, -f.heading.z);
                 const vx = (lx - m.lastX) / Math.max(f.dt, 1e-3);
                 m.lastX = lx;
                 m.root.rotation.z = f.still ? 0 : THREE.MathUtils.clamp(-vx * 0.06, -0.3, 0.3) * (1 - e);
-                m.root.rotation.x = -0.1 - (1 - e) * 0.25;
+                m.root.rotation.x = Math.asin(THREE.MathUtils.clamp(f.heading.y, -1, 1)) - 0.1 - (1 - e) * 0.25;
             }
             if (c < 0.34) return { screen: "code" };
             if (c < 0.66) return { screen: "school" };
