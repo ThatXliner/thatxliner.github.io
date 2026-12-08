@@ -101,6 +101,11 @@ export async function initFlight(root: HTMLElement) {
     const bar = root.querySelector<HTMLElement>("[data-progress]")!;
     const home = root.querySelector<HTMLElement>("[data-home]")!;
     const { model, billion, billionScreens, photo } = root.dataset as Record<string, string>;
+    // The full-size photograph is only seen at the very end, so it loads last.
+    const showPhoto = () => {
+        const img = home.querySelector<HTMLImageElement>("img[data-src]");
+        if (img && !img.src) img.src = img.dataset.src!;
+    };
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const coarse = matchMedia("(pointer: coarse)").matches;
     const params = new URLSearchParams(location.search);
@@ -131,8 +136,12 @@ export async function initFlight(root: HTMLElement) {
         renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     } catch {
         root.classList.add("is-static");
+        showPhoto();
         return;
     }
+    // Checking each shader for errors asks the driver synchronously, which waits on any compile
+    // still running in parallel: a stall where a background world's first draw should be free.
+    renderer.debug.checkShaderErrors = import.meta.env.DEV;
     renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.5 : 2));
     renderer.toneMapping = THREE.AgXToneMapping;
     renderer.shadowMap.enabled = true;
@@ -150,24 +159,40 @@ export async function initFlight(root: HTMLElement) {
     const print = createPrint(frameTarget.texture);
     const handoff = createPrint(portal.texture);
 
-    // Load everything before the first frame, with the progress on the hero card.
-    let modelShare = 0;
-    let built = 0;
-    const report = () => bar.style.setProperty("--done", String(modelShare * 0.5 + (built / stops.length) * 0.5));
-    let loaded;
+    // Only the laptop and the first world stand between the visitor and the first frame. The
+    // photographs follow on their own, and the later worlds are built and compiled in the background
+    // while the visitor is still in the opening (see `prepareRest` below).
+    const images = {} as WorldContext["images"];
+    // Fetched once the laptop is in, so they don't compete with it for the connection.
+    const loadImages = () =>
+        Promise.all([loadImage(billion), loadImage(photo), ...billionScreens.split("|").map(loadImage)]).then(([billionSite, homeward, ...screens]) =>
+            Object.assign(images, { billionSite, homeward, billionScreens: screens }),
+        );
+    let imagesReady: Promise<unknown> = Promise.resolve();
+    const screen = createScreen({
+        get billion() {
+            return images.billionSite;
+        },
+        get home() {
+            return images.homeward;
+        },
+    });
+    let ctx: WorldContext;
+    const worlds: WorldInstance[] = [];
     try {
-        const [billionSite, homeward, ...screens] = await Promise.all([loadImage(billion), loadImage(photo), ...billionScreens.split("|").map(loadImage)]);
-        const screen = createScreen({ billion: billionSite, home: homeward });
-        const laptop = await loadLaptop(model, screen.texture, (f) => ((modelShare = f), report()));
-        const ctx: WorldContext = { renderer, environment, laptop, images: { billionScreens: screens, billionSite, homeward }, mobile: coarse };
-        const worlds = await Promise.all(stops.map((s) => s.module.build(ctx).then((w) => (built++, report(), w))));
-        loaded = { screen, laptop, worlds };
+        const laptop = await loadLaptop(model, screen.texture, (f) => bar.style.setProperty("--done", String(f * 0.8)));
+        ctx = { renderer, environment, laptop, images, mobile: coarse };
+        imagesReady = loadImages();
+        // ?at= jumps anywhere at once, so it waits for everything.
+        if (forced !== null) await imagesReady;
+        worlds.push(await stops[0].module.build(ctx));
     } catch (error) {
         console.error(error);
         root.classList.add("is-static");
+        showPhoto();
         return;
     }
-    const { screen, laptop, worlds } = loaded;
+    const { laptop } = ctx;
     const display = laptop.display.material as THREE.MeshBasicMaterial;
     const glow = new THREE.PointLight(0x9fc0ff, 0, 0.9, 2);
     glow.position.set(0, 0.12, 0.12);
@@ -175,7 +200,6 @@ export async function initFlight(root: HTMLElement) {
     // The laptop draws in its own layer, so a halftoned world can be printed without it and the laptop laid on top, real.
     const LAPTOP_LAYER = 1;
     laptop.root.traverse((o) => o.layers.set(LAPTOP_LAYER));
-    for (const w of worlds) w.scene.traverse((o) => (o as THREE.Light).isLight && o.layers.enable(LAPTOP_LAYER));
 
     const sound = createSound();
     let motorLevel = 0;
@@ -354,7 +378,13 @@ export async function initFlight(root: HTMLElement) {
     const screenBox = new THREE.Box3();
     const ahead = new THREE.Vector3();
     const lastAt = new THREE.Vector3();
-    let p = scrollP();
+    /** How many worlds, from the first, are built and prepared. */
+    let ready = 1;
+    /** When the flight last moved under the visitor's scroll. */
+    let moved = 0;
+    /** As far as the scroll may go: to the start of the dive into the first world not yet ready. */
+    const reach = () => (ready >= stops.length ? 1 : starts[ready - 1] + shareOf(ready - 1) * (1 - DIVE) - 1e-4);
+    let p = Math.min(scrollP(), reach());
     let pv = 0;
     let x = 0;
     let lag = 0;
@@ -371,11 +401,13 @@ export async function initFlight(root: HTMLElement) {
         last = now;
         t += dt;
         const still = reduced.matches;
+        const goal = Math.min(scrollP(), reach());
+        if (Math.abs(goal - p) > 1e-4 || Math.abs(pv) > 1e-4) moved = now;
         if (forced !== null || still) {
-            p = scrollP();
+            p = goal;
             pv = 0;
         } else {
-            pv += (SPRING * (scrollP() - p) - DAMPING * pv) * dt;
+            pv += (SPRING * (goal - p) - DAMPING * pv) * dt;
             p += pv * dt;
         }
         const { index, u, c, dive } = placeAt(p);
@@ -492,17 +524,34 @@ export async function initFlight(root: HTMLElement) {
         raf = requestAnimationFrame(render);
     }
 
-    // Draw every world once, both ways it's ever drawn (through the screen into the portal target,
-    // and full-frame), with culling off, while the loader is still up. Otherwise the GPU compiles
-    // each world's shaders and uploads its textures mid-dive: a measured 200-400 ms freeze, twice per world.
+    // Shaders compile, and textures upload, the first time a world is drawn: unprepared, that's a
+    // measured 200-400 ms freeze mid-dive. So each world is compiled and drawn once, with culling and
+    // hiding off, before the visitor can reach it. The first one while the loader is up; the rest in
+    // the background, compiled off the main thread where the browser can, and drawn off screen.
     const warm: WorldFrame = { ...frame, c: 0, sound: quiet };
-    for (const world of worlds) {
+    const warmPose = pose();
+    async function prepareWorld(world: WorldInstance, background: boolean) {
+        world.scene.traverse((o) => (o as THREE.Light).isLight && o.layers.enable(LAPTOP_LAYER));
         // Pose first: a world's update decides what's hidden, and everything below then un-hides it to be drawn once.
-        poseOn(world, 0, 0, here);
-        laptop.root.position.copy(here.at);
-        aim(here.fwd, 0, 0);
+        poseOn(world, 0, 0, warmPose);
+        laptop.root.position.copy(warmPose.at);
+        aim(warmPose.fwd, 0, 0);
         world.update(warm);
-        // Hidden things too (a flock that hasn't arrived yet), or they compile the moment they appear.
+        shoot(world.shot(0), warmPose, 0, camera, 1);
+        if (background) {
+            // Both ways a world is drawn: into a render target (through the screen, or to be printed) and to the canvas.
+            world.scene.add(laptop.root);
+            camera.layers.enableAll();
+            renderer.setRenderTarget(portal);
+            const throughScreen = renderer.compileAsync(world.scene, camera);
+            renderer.setRenderTarget(null);
+            await Promise.all([throughScreen, renderer.compileAsync(world.scene, camera)]);
+            // The render loop moved the laptop and camera meanwhile.
+            laptop.root.position.copy(warmPose.at);
+            aim(warmPose.fwd, 0, 0);
+            shoot(world.shot(0), warmPose, 0, camera, 1);
+        }
+        // Hidden things too (a flock that hasn't arrived yet), or they upload the moment they appear.
         const culled: THREE.Object3D[] = [];
         const hidden: THREE.Object3D[] = [];
         const offMaterials: THREE.Material[] = [];
@@ -528,19 +577,50 @@ export async function initFlight(root: HTMLElement) {
                 hidden.push(o);
             }
         });
-        shoot(world.shot(0), here, 0, camera, 1);
+        const map = display.map;
         display.map = portalOnScreen;
         draw(world, camera, portal, false);
         display.map = screen.texture;
-        draw(world, camera, null, printed(world));
-        if (look === "mix") draw(world, camera, null, false);
+        // In the background, never to the canvas: that frame would show.
+        if (!background) {
+            draw(world, camera, null, printed(world));
+            if (look === "mix") draw(world, camera, null, false);
+        } else if (printed(world)) draw(world, camera, portal, true);
+        display.map = map;
         for (const o of culled) o.frustumCulled = true;
         for (const o of hidden) o.visible = false;
         for (const m of offMaterials) m.visible = false;
         for (const [o, count] of empty) o.count = count;
         world.update(warm);
-        await new Promise((resolve) => requestAnimationFrame(resolve));
     }
+    /** Lets a frame through. */
+    const breathe = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    /**
+     * Waits for a moment the visitor won't see a dropped frame: the flight holding still, or held
+     * up at the dive into a world that isn't ready (where waiting longer only holds it up more).
+     * Building a world can take a few hundred milliseconds of the main thread.
+     */
+    async function calm() {
+        do await breathe();
+        while (performance.now() - moved < 160 && p < reach() - 0.002);
+    }
+    async function prepareRest() {
+        await imagesReady;
+        for (let i = worlds.length; i < stops.length; i++) {
+            await calm();
+            const world = await stops[i].module.build(ctx);
+            worlds.push(world);
+            await calm();
+            await prepareWorld(world, true);
+            ready = i + 1;
+            (window as unknown as { __flightPrepared: number }).__flightPrepared = ready;
+        }
+        showPhoto();
+    }
+
+    await prepareWorld(worlds[0], false);
+    const remaining = prepareRest().catch((error) => console.error(error));
+    if (forced !== null) await remaining;
     handoff.material.uniforms.opacity.value = 0;
     renderer.render(handoff.scene, handoff.camera);
     root.classList.add("is-ready");

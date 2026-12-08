@@ -25,6 +25,8 @@ const rail = [...chapters.map((c) => ({ id: c.id, label: c.year.split("–")[0],
 ---
 
 <Layout title="Bryan Hu" description="Fly through how Bryan Hu got here: piano keys, first code, his school, a club, a robot, Billion, picoCTF, and home.">
+    <!-- The laptop is the one thing the first frame waits on: start it with the page, not after the script. -->
+    <link rel="preload" href="/models/macbook-flight.glb" as="fetch" type="model/gltf-binary" crossorigin="anonymous" />
     <div
         class="flight"
         data-flight
@@ -103,7 +105,8 @@ const rail = [...chapters.map((c) => ({ id: c.id, label: c.year.split("–")[0],
         <div class="track" data-track></div>
 
         <section class="home" id="home" data-home aria-labelledby="home-title">
-            <img src={photo.src} alt={photo.alt} decoding="async" fetchpriority="low" />
+            <img data-src={photo.src} alt={photo.alt} decoding="async" />
+            <noscript><img src={photo.src} alt={photo.alt} decoding="async" /></noscript>
             <div class="home-inner">
                 <p class="caption">{photo.title} · {photo.date}</p>
                 <h2 id="home-title"><span>I build things,</span> <span class="mute">then I rebuild them. Say hi.</span></h2>
@@ -457,6 +460,9 @@ const rail = [...chapters.map((c) => ({ id: c.id, label: c.year.split("–")[0],
     }
     .home[data-shown] {
         pointer-events: auto;
+    }
+    .home img:not([src]) {
+        display: none;
     }
     .home img {
         position: absolute;

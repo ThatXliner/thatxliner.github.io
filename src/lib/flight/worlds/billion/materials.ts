@@ -23,7 +23,7 @@ type RGB = [number, number, number];
 function paintMarble(size: number, base: RGB, vein: RGB, seed: number, gain: number) {
     const c = document.createElement("canvas");
     c.width = c.height = size;
-    const g = c.getContext("2d")!;
+    const g = c.getContext("2d", { willReadFrequently: true })!;
     const img = g.createImageData(size, size);
     const d = img.data;
     const clamp = (x: number) => Math.min(1, Math.max(0, x));
@@ -50,8 +50,10 @@ function paintMarble(size: number, base: RGB, vein: RGB, seed: number, gain: num
 /** A checkerboard of cream and green-grey marble, 4 x 4 squares. One repeat is 8 m when squares are 2 m. */
 export function marbleFloorTexture(mobile: boolean) {
     const sq = mobile ? 256 : 512;
-    const cream = [paintMarble(sq, [236, 227, 211], [150, 128, 104], 1, 0.55), paintMarble(sq, [232, 224, 208], [160, 140, 116], 2, 0.5)];
-    const slate = [paintMarble(sq, [92, 104, 100], [214, 214, 204], 3, 0.42), paintMarble(sq, [86, 98, 96], [200, 204, 196], 4, 0.4)];
+    // The veins are noise, painted per pixel: at half size and drawn up, a quarter of the work (it ran 400 ms).
+    const vein = sq / 2;
+    const cream = [paintMarble(vein, [236, 227, 211], [150, 128, 104], 1, 0.55), paintMarble(vein, [232, 224, 208], [160, 140, 116], 2, 0.5)];
+    const slate = [paintMarble(vein, [92, 104, 100], [214, 214, 204], 3, 0.42), paintMarble(vein, [86, 98, 96], [200, 204, 196], 4, 0.4)];
     const tex = canvasTexture(
         sq * 4,
         sq * 4,
@@ -63,7 +65,7 @@ export function marbleFloorTexture(mobile: boolean) {
                     g.save();
                     g.translate(i * sq + (j % 2 ? sq : 0), j * sq + (i % 2 ? sq : 0));
                     g.scale(j % 2 ? -1 : 1, i % 2 ? -1 : 1);
-                    g.drawImage(piece, 0, 0);
+                    g.drawImage(piece, 0, 0, sq, sq);
                     g.restore();
                     g.strokeStyle = "rgba(60,54,48,0.28)";
                     g.lineWidth = 3;
