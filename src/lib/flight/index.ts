@@ -378,6 +378,8 @@ export async function initFlight(root: HTMLElement) {
     const screenBox = new THREE.Box3();
     const ahead = new THREE.Vector3();
     const lastAt = new THREE.Vector3();
+    const restOffset = new THREE.Vector3();
+    const rideOffset = new THREE.Vector3();
     /** How many worlds, from the first, are built and prepared. */
     let ready = 1;
     /** When the flight last moved under the visitor's scroll. */
@@ -397,6 +399,8 @@ export async function initFlight(root: HTMLElement) {
     let t = 0;
 
     function render(now: number) {
+        // Frames stop when the window is covered or the tab is put away, and visibility doesn't always say so.
+        if (now - last > 2000) rewarm();
         const dt = Math.min((now - last) / 1000, 1 / 20);
         last = now;
         t += dt;
@@ -450,13 +454,22 @@ export async function initFlight(root: HTMLElement) {
         // Camera: the opening view, the ride, the dive into the screen.
         const narrow = camera.aspect < 0.8 ? 1.5 : 1;
         shoot(world.shot(c), here, lag, camera, narrow);
-        if (rest && lift < 1) {
-            const chase = inOut(span(p, 0.024, INTRO));
-            ahead.copy(lookAt);
-            camera.position.lerpVectors(rest.camera, camera.position, chase);
+        // Ride up with the laptop at the opening's distance, and drop back to the chase only once it
+        // has climbed clear: the rest sits inside the piano's case, so a camera pulled back early
+        // ends up outside it, looking at the wall.
+        const chase = rest ? inOut(span(p, 0.05, INTRO + 0.014)) : 1;
+        if (rest && chase < 1) {
+            // Blend the camera's offset from the laptop, not its place in the room, so the laptop
+            // stays in frame however far it flies to reach the path.
+            restOffset.subVectors(rest.camera, rest.laptop);
+            rideOffset.subVectors(camera.position, here.at);
+            camera.position.copy(here.at).add(restOffset.lerp(rideOffset, chase));
+            restOffset.subVectors(rest.target, rest.laptop);
+            rideOffset.subVectors(lookAt, here.at);
+            ahead.copy(here.at).add(restOffset.lerp(rideOffset, chase));
             camera.fov = lerp(38 + (narrow > 1 ? 14 : 0), camera.fov, chase);
             camera.updateProjectionMatrix();
-            camera.lookAt(ahead.lerpVectors(rest.target, ahead, chase));
+            camera.lookAt(ahead);
         }
         if (dive > 0) {
             // Square on to the display, stopping where it covers the frame.
@@ -530,7 +543,14 @@ export async function initFlight(root: HTMLElement) {
     // the background, compiled off the main thread where the browser can, and drawn off screen.
     const warm: WorldFrame = { ...frame, c: 0, sound: quiet };
     const warmPose = pose();
-    async function prepareWorld(world: WorldInstance, background: boolean) {
+    /** One world prepared at a time: each poses the shared laptop and camera across awaits. */
+    let preparing: Promise<unknown> = Promise.resolve();
+    function prepareWorld(world: WorldInstance, background: boolean) {
+        const run = preparing.then(() => drawOnce(world, background));
+        preparing = run.catch(() => {});
+        return run;
+    }
+    async function drawOnce(world: WorldInstance, background: boolean) {
         world.scene.traverse((o) => (o as THREE.Light).isLight && o.layers.enable(LAPTOP_LAYER));
         // Pose first: a world's update decides what's hidden, and everything below then un-hides it to be drawn once.
         poseOn(world, 0, 0, warmPose);
@@ -617,6 +637,28 @@ export async function initFlight(root: HTMLElement) {
         }
         showPhoto();
     }
+    /**
+     * A tab left in the background can lose its GPU uploads, and each world then re-uploads the
+     * first time it's drawn again, freezing the flight for up to a second. Draw them all again off
+     * screen, nearest first, while the flight holds still.
+     */
+    let rewarming: Promise<void> | null = null;
+    function rewarm() {
+        rewarming ??= (async () => {
+            await calm();
+            const at = placeAt(p).index;
+            const order = worlds
+                .map((_, i) => i)
+                .filter((i) => i !== at && i < ready)
+                .sort((a, b) => Math.abs(a - at) - Math.abs(b - at) || b - a);
+            for (const i of order) {
+                await calm();
+                await prepareWorld(worlds[i], true);
+            }
+        })()
+            .catch((error) => console.error(error))
+            .finally(() => (rewarming = null));
+    }
 
     await prepareWorld(worlds[0], false);
     const remaining = prepareRest().catch((error) => console.error(error));
@@ -632,6 +674,7 @@ export async function initFlight(root: HTMLElement) {
         else {
             last = performance.now();
             raf = requestAnimationFrame(render);
+            rewarm();
         }
     });
     (window as unknown as { __flightReady: boolean }).__flightReady = true;
