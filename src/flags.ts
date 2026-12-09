@@ -28,4 +28,6 @@ export const FEATURES = {
     art: enabled("ENABLE_ART"),
     /** /room — the homepage as one continuous camera move through a 3D room. */
     room: true,
+    /** /flight — the story as a flight through a world per chapter, diving through the laptop's screen between them. */
+    flight: true,
 } as const;

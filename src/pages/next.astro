@@ -147,11 +147,10 @@ const recognition: { title: string; rows: Recognition[] }[] = [
             <a class="n-nav-resume" href="/resume.pdf" download="BryanHu_Resume.pdf">Résumé</a>
         </nav>
     </header>
-    <canvas class="n-field" data-field-canvas aria-hidden="true"></canvas>
     <main id="top">
         <!-- The name is cut out of a black card with a photograph behind it. Scrolling
              falls through the stem of the H into the picture. -->
-        <section class="n-hero" data-hero data-field="0" aria-label="Bryan Hu">
+        <section class="n-hero" data-hero aria-label="Bryan Hu">
             <div class="n-sticky">
                 <canvas class="n-hero-canvas" data-hero-canvas data-src={heroSources[0]} data-src-large={heroSources[1]} aria-hidden="true"></canvas>
                 <h1 class="sr-only">Bryan Hu</h1>
@@ -168,7 +167,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
             </div>
         </section>
 
-        <section class="n-statement" data-statement data-field="0.8" aria-label="About">
+        <section class="n-statement" data-statement aria-label="About">
             <div class="n-sticky n-statement-inner">
             <p class="n-statement-text" aria-label={statement}>
                 {
@@ -213,7 +212,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
         </section>
 
         <div id="work">
-            <section class="n-product" data-product data-field="0" aria-labelledby="billion-name">
+            <section class="n-product" data-product aria-labelledby="billion-name">
                 <div class="n-sticky">
                     <p class="n-product-ghost" aria-hidden="true" data-product-ghost>Billion</p>
                     <div class="n-product-stage" data-product-stage>
@@ -234,7 +233,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
                 </div>
             </section>
 
-            <section class="n-product n-product-flip" data-product data-field="0" aria-labelledby="quillium-name">
+            <section class="n-product n-product-flip" data-product aria-labelledby="quillium-name">
                 <div class="n-sticky">
                     <p class="n-product-ghost" aria-hidden="true" data-product-ghost>Quillium</p>
                     <div class="n-product-stage" data-product-stage>
@@ -254,7 +253,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
                 </div>
             </section>
 
-            <section class="n-oss" data-field="0" aria-labelledby="oss-title">
+            <section class="n-oss" aria-labelledby="oss-title">
                 <div class="n-wrap">
                     <div class="n-oss-head">
                     <div>
@@ -315,7 +314,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
         </div>
 
         <!-- The camera, from the gear viewer models, assembling from an exploded view as you scroll. -->
-        <section class="n-gear" data-gear data-field="0" aria-labelledby="gear-title">
+        <section class="n-gear" data-gear aria-labelledby="gear-title">
             <div class="n-sticky">
                 <canvas class="n-gear-canvas" data-gear-canvas role="img" aria-label="The Canon EOS R7 with an EF 28–135mm lens, assembling from its parts and turning to face you"></canvas>
                 <div class="n-lens" data-lens aria-hidden="true">
@@ -330,7 +329,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
             </div>
         </section>
 
-        <section class="n-photos" id="photographs" data-photos data-field="0" aria-labelledby="photos-title">
+        <section class="n-photos" id="photographs" data-photos aria-labelledby="photos-title">
             <div class="n-sticky">
                 <div class="n-photos-head">
                     <h2 class="n-h2" id="photos-title"><span>Look</span> <span class="mute">closer.</span></h2>
@@ -367,7 +366,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
             </div>
         </section>
 
-        <section class="n-music" id="music" data-field="0" aria-labelledby="music-title">
+        <section class="n-music" id="music" aria-labelledby="music-title">
             <div class="n-wrap">
                 <h2 class="n-h2" id="music-title" data-in><span>I also play</span> <span class="mute">when nobody’s listening.</span></h2>
                 <div class="n-instruments">
@@ -409,7 +408,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
             <PlayablePiano />
         </section>
 
-        <section class="n-path" id="path" data-path data-field="0" aria-labelledby="path-title">
+        <section class="n-path" id="path" data-path aria-labelledby="path-title">
             <div class="n-wrap">
                 <header class="n-path-head">
                     <div class="n-path-portrait" data-in>
@@ -450,7 +449,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
             </div>
         </section>
 
-        <section class="n-ledger" id="receipts" data-field="0" aria-labelledby="receipts-title">
+        <section class="n-ledger" id="receipts" aria-labelledby="receipts-title">
             <div class="n-wrap">
                 <div class="n-ledger-skills">
                     <h2 class="n-h2" id="receipts-title" data-in><span>The</span> <span class="mute">receipts.</span></h2>
@@ -479,7 +478,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
         </section>
 
         <!-- A second sunset, Homeward, seen through the last words on the page. -->
-        <section class="n-close" id="contact" data-field="1" aria-labelledby="close-title">
+        <section class="n-close" id="contact" aria-labelledby="close-title">
             <div class="n-wrap">
                 <p class="n-close-lead" data-in>I build things, <span class="mute">then I rebuild them.</span></p>
                 <h2 class="n-close-hi" id="close-title" data-fit data-fit-max="400" data-in style={`--d:80ms;--photo:url(${closePhoto})`}>Say hi.</h2>
