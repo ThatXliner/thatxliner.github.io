@@ -1575,8 +1575,7 @@ a.n-ledger-row:hover b {
     line-height: 0.9;
     padding: 0 0.1em 0.06em 0;
     color: transparent;
-    /* Zoomed to the sky between the two trees, so every letter is lit. */
-    background: var(--photo) 58% 12% / 250% auto;
+    background: var(--photo) 50% 50% / cover;
     -webkit-background-clip: text;
     background-clip: text;
 }

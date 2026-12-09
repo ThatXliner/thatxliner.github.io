@@ -22,6 +22,7 @@ import { shipped } from "../data/apps";
 import { libraries, tools, other } from "../data/libraries";
 import SkillGrid from "../components/SkillGrid.astro";
 import aboutPortrait from "../assets/about-portrait.jpg";
+import homewardSky from "../assets/next/homeward-sky.jpg";
 import { serifOutline } from "../data/serif-outline";
 import "../styles/next.css";
 
@@ -41,7 +42,8 @@ const heroSources = await Promise.all(
 const lensPhoto = byTitle("Under Pressure");
 const track = ["Under Pressure", "Counterweight", "Under the Lamps", "Homeward", "Between Innings", "Off Balance"].map(byTitle);
 const photoCount = photographs.length;
-const closePhoto = (await getImage({ src: byTitle("Homeward").image, width: 1600, format: "webp" })).src;
+// The sky between Homeward's two trees, cropped from the full-size original so it stays sharp this close.
+const closePhoto = (await getImage({ src: homewardSky, width: 1650, format: "webp" })).src;
 
 // The statement, composed as lines of different sizes rather than one paragraph.
 // A run can be set in the serif, carry a hand-drawn mark that draws itself, open a
