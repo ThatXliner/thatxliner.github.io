@@ -1565,7 +1565,7 @@ a.n-ledger-row:hover b {
     letter-spacing: -0.03em;
     line-height: 1.2;
 }
-/* The hero's sunset, seen through the letters: the page closes the way it opened. */
+/* Homeward, seen through the letters: the page closes on a sunset, as it opened on one. */
 .n-close-hi {
     width: fit-content;
     white-space: nowrap;
@@ -1575,7 +1575,8 @@ a.n-ledger-row:hover b {
     line-height: 0.9;
     padding: 0 0.1em 0.06em 0;
     color: transparent;
-    background: var(--photo) 40% 18% / cover;
+    /* Zoomed to the sky between the two trees, so every letter is lit. */
+    background: var(--photo) 58% 12% / 250% auto;
     -webkit-background-clip: text;
     background-clip: text;
 }

@@ -41,6 +41,7 @@ const heroSources = await Promise.all(
 const lensPhoto = byTitle("Under Pressure");
 const track = ["Under Pressure", "Counterweight", "Under the Lamps", "Homeward", "Between Innings", "Off Balance"].map(byTitle);
 const photoCount = photographs.length;
+const closePhoto = (await getImage({ src: byTitle("Homeward").image, width: 1600, format: "webp" })).src;
 
 // The statement, composed as lines of different sizes rather than one paragraph.
 // A run can be set in the serif, carry a hand-drawn mark that draws itself, open a
@@ -475,11 +476,11 @@ const recognition: { title: string; rows: Recognition[] }[] = [
             </div>
         </section>
 
-        <!-- The hero's photograph comes back through the last words on the page. -->
+        <!-- A second sunset, Homeward, seen through the last words on the page. -->
         <section class="n-close" id="contact" data-field="1" aria-labelledby="close-title">
             <div class="n-wrap">
                 <p class="n-close-lead" data-in>I build things, <span class="mute">then I rebuild them.</span></p>
-                <h2 class="n-close-hi" id="close-title" data-fit data-fit-max="400" data-in style={`--d:80ms;--photo:url(${heroSources[0]})`}>Say hi.</h2>
+                <h2 class="n-close-hi" id="close-title" data-fit data-fit-max="400" data-in style={`--d:80ms;--photo:url(${closePhoto})`}>Say hi.</h2>
                 <div class="n-close-actions" data-in style="--d:160ms">
                     <a class="n-close-mail" href={`mailto:${resume.email}`}><span>{resume.email}</span><i aria-hidden="true">↗</i></a>
                     <button class="n-close-copy" type="button" data-copy={resume.email}>Copy</button>
