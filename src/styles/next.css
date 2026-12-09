@@ -101,9 +101,6 @@ body::after {
         display: none;
     }
 }
-.n-close-resume {
-    margin-top: clamp(28px, 5svh, 48px);
-}
 
 /* ----------------------------------------------------------------- hero */
 
@@ -618,57 +615,74 @@ html:not(.n-js) [data-in] {
 /* ---------------------------------------------------------------- rows */
 
 .n-oss {
-    padding: 22svh 0 18svh;
+    padding: 0 0 12svh;
+}
+.n-oss-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(32px, 5vw, 80px);
+    align-items: end;
 }
 .n-oss-intro {
-    margin-top: 26px;
+    margin-top: 22px;
     max-width: 34ch;
-    font-size: clamp(18px, 1.6vw, 24px);
+    font-size: clamp(17px, 1.4vw, 21px);
     line-height: 1.4;
     letter-spacing: -0.015em;
     color: var(--mute);
 }
 .n-stats {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0 clamp(16px, 3vw, 40px);
-    margin: clamp(56px, 10svh, 110px) 0 clamp(90px, 16svh, 180px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(22px, 3.5svh, 36px) clamp(16px, 3vw, 40px);
+    margin: 0;
 }
 .n-stats > div {
     display: flex;
     flex-direction: column-reverse;
     justify-content: flex-end;
-    gap: 14px;
-    padding-top: 22px;
+    gap: 10px;
+    padding-top: 16px;
     border-top: 1px solid #ffffff24;
 }
 .n-stats dt {
-    font-size: 14px;
+    font-size: 13px;
     line-height: 1.35;
     color: var(--mute);
-    max-width: 18ch;
 }
 .n-stats dd {
     margin: 0;
-    font-size: clamp(44px, 5.4vw, 92px);
+    font-size: clamp(38px, 4.2vw, 68px);
     font-weight: 650;
     letter-spacing: -0.055em;
     line-height: 0.9;
     font-variant-numeric: tabular-nums;
 }
 @media (max-width: 860px) {
-    .n-stats {
-        grid-template-columns: 1fr 1fr;
-        gap: 34px 20px;
+    .n-oss-head {
+        grid-template-columns: 1fr;
     }
 }
 
+/* Three projects side by side, each with its demo underneath. */
+.n-oss-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* Subgrid rows, so the three demos start on one line whatever the blurbs' lengths. */
+    grid-template-rows: auto auto;
+    gap: 22px clamp(16px, 1.8vw, 24px);
+    margin-top: clamp(56px, 10svh, 104px);
+}
 .n-oss-item {
     display: grid;
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
-    gap: clamp(28px, 5vw, 80px);
-    align-items: center;
-    padding: clamp(48px, 9svh, 96px) 0;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    min-width: 0;
+}
+.n-oss-copy {
+    display: flex;
+    flex-direction: column;
+    padding-top: 18px;
     border-top: 1px solid #ffffff1c;
 }
 .n-oss-index {
@@ -679,12 +693,12 @@ html:not(.n-js) [data-in] {
 .n-oss-metric {
     display: flex;
     align-items: baseline;
-    gap: 14px;
+    gap: 10px;
     flex-wrap: wrap;
-    margin-top: 20px;
+    margin-top: 14px;
 }
 .n-oss-metric span {
-    font-size: clamp(64px, 8vw, 132px);
+    font-size: clamp(48px, 5vw, 84px);
     font-weight: 700;
     letter-spacing: -0.065em;
     line-height: 0.85;
@@ -692,21 +706,36 @@ html:not(.n-js) [data-in] {
     color: #ffb28a;
 }
 .n-oss-metric small {
-    font-size: 15px;
+    font-size: 13px;
     color: var(--mute);
 }
 .n-oss-copy h3 {
-    margin-top: 26px;
-    font-size: clamp(26px, 2.4vw, 36px);
+    margin-top: 18px;
+    font-size: clamp(22px, 1.9vw, 28px);
     font-weight: 650;
     letter-spacing: -0.035em;
 }
 .n-oss-copy > p:not([class]) {
-    margin: 12px 0 22px;
-    max-width: 38ch;
-    font-size: 16px;
-    line-height: 1.55;
+    margin: 8px 0 16px;
+    max-width: 40ch;
+    font-size: 15px;
+    line-height: 1.5;
     color: var(--mute);
+}
+.n-oss-copy .n-link {
+    margin-top: auto;
+}
+@media (max-width: 1000px) {
+    .n-oss-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: none;
+        gap: 56px;
+    }
+    .n-oss-item {
+        grid-row: auto;
+        grid-template-rows: none;
+        gap: 22px;
+    }
 }
 
 /* The demo: input types itself, then the output arrives. */
@@ -714,17 +743,18 @@ html:not(.n-js) [data-in] {
     margin: 0;
     display: grid;
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
     border-radius: 18px;
     background: #101013;
     border: 1px solid #ffffff14;
     overflow: clip;
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: clamp(12.5px, 1.02vw, 15px);
-    line-height: 1.75;
+    font-size: clamp(11px, 0.76vw, 13px);
+    line-height: 1.7;
 }
 .n-pane {
     position: relative;
-    padding: 20px 24px 24px;
+    padding: 16px 16px 18px;
     min-width: 0;
 }
 .n-pane-in pre {
@@ -822,48 +852,69 @@ html:not(.n-js) .n-code .ln {
 }
 
 .n-oss-marquee {
-    margin: 120px 0 72px;
+    margin: clamp(72px, 12svh, 120px) 0 clamp(40px, 6svh, 64px);
 }
 /* Line the pause control up with the page's own column. */
 .n-oss-marquee > div:first-child {
     max-width: 1320px;
     padding: 0 var(--edge);
 }
-.n-oss-more {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    gap: 20px;
-    align-items: baseline;
-    padding: 30px 0;
+
+/* The way out to The List: the last line of the section, set as wide as the page. */
+.n-more {
+    display: block;
+    padding-top: 28px;
     border-top: 1px solid #ffffff1c;
-    border-bottom: 1px solid #ffffff1c;
     color: inherit;
     text-decoration: none;
-    font-size: clamp(20px, 2vw, 28px);
+}
+.n-more-kicker {
+    display: block;
+    font-size: clamp(15px, 1.2vw, 18px);
+    color: var(--mute);
+}
+.n-more-kicker b {
+    color: #ffb28a;
     font-weight: 600;
-    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
 }
-.n-oss-more .mute {
-    font-size: 16px;
+.n-more-title {
+    display: block;
+    width: fit-content;
+    white-space: nowrap;
+    margin-top: 0.08em;
+    font-weight: 700;
+    letter-spacing: -0.06em;
+    line-height: 1;
+    padding-bottom: 0.06em;
+    /* Hover fills the words from the left, the way a progress bar would. */
+    color: transparent;
+    background: linear-gradient(90deg, #f5f5f7 50%, #6e6e75 50%) 100% 0 / 200% 100% no-repeat;
+    -webkit-background-clip: text;
+    background-clip: text;
+    transition:
+        background-position 0.9s var(--out),
+        opacity 1s var(--out) var(--d, 0ms),
+        transform 1.2s var(--out) var(--d, 0ms);
+}
+.n-more-title i {
+    display: inline-block;
+    margin-left: 0.18em;
+    font-style: normal;
     font-weight: 400;
-    letter-spacing: -0.01em;
+    color: #f5f5f7;
+    transition: transform 0.7s var(--spring-lively);
 }
-.n-oss-more b {
-    font-weight: 400;
-    transition: transform 0.6s var(--out);
+.n-more:hover .n-more-title,
+.n-more:focus-visible .n-more-title {
+    background-position: 0 0;
 }
-.n-oss-more:hover b {
-    transform: translateX(6px);
+.n-more:hover .n-more-title i {
+    transform: translateX(0.12em);
 }
-@media (max-width: 860px) {
-    .n-oss-item {
-        grid-template-columns: 1fr;
-    }
-    .n-oss-more {
-        grid-template-columns: 1fr auto;
-    }
-    .n-oss-more .mute {
-        grid-row: 2;
+@media (hover: none) {
+    .n-more-title {
+        background-position: 0 0;
     }
 }
 .n-rows {
@@ -1137,14 +1188,14 @@ a.n-row:hover .n-row-meta b {
 /* ----------------------------------------------------------------- path */
 
 .n-path {
-    padding: 24svh 0 12svh;
+    padding: 18svh 0 10svh;
 }
 .n-path-head {
     display: grid;
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    grid-template-columns: minmax(0, 0.55fr) minmax(0, 1.45fr);
     gap: clamp(28px, 6vw, 96px);
-    align-items: center;
-    margin-bottom: clamp(70px, 12svh, 140px);
+    align-items: end;
+    margin-bottom: clamp(56px, 10svh, 110px);
 }
 .n-path-portrait {
     aspect-ratio: 4 / 5;
@@ -1170,7 +1221,7 @@ a.n-row:hover .n-row-meta b {
 
 .n-stops {
     --year: minmax(0, 0.7fr);
-    --rail: 84px;
+    --rail: 64px;
     position: relative;
     list-style: none;
     padding: 0;
@@ -1179,8 +1230,8 @@ a.n-row:hover .n-row-meta b {
 /* The thread: stitched while ahead of you, sewn solid behind you. */
 .n-thread {
     position: absolute;
-    top: 42px;
-    bottom: 42px;
+    top: 32px;
+    bottom: 32px;
     left: calc((100% - var(--rail)) * 0.7 / 2.7 + var(--rail) / 2);
     width: 2px;
     translate: -1px 0;
@@ -1198,12 +1249,12 @@ a.n-row:hover .n-row-meta b {
     display: grid;
     grid-template-columns: var(--year) var(--rail) minmax(0, 2fr);
     gap: 0;
-    padding: 0 0 clamp(56px, 10svh, 110px);
+    padding: 0 0 clamp(36px, 6svh, 64px);
 }
 .n-stop-year {
-    padding: 22px 28px 0 0;
+    padding: 16px 28px 0 0;
     text-align: right;
-    font-size: clamp(30px, 3.6vw, 58px);
+    font-size: clamp(26px, 2.6vw, 40px);
     font-weight: 650;
     letter-spacing: -0.05em;
     line-height: 1;
@@ -1237,11 +1288,11 @@ a.n-row:hover .n-row-meta b {
     transform: none;
 }
 .n-stop-body {
-    padding: 18px 0 0 32px;
+    padding: 14px 0 0 32px;
     max-width: 40rem;
 }
 .n-stop-body h3 {
-    font-size: clamp(24px, 2.4vw, 36px);
+    font-size: clamp(22px, 2vw, 30px);
     font-weight: 650;
     letter-spacing: -0.035em;
     line-height: 1.05;
@@ -1265,62 +1316,26 @@ a.n-row:hover .n-row-meta b {
     margin-top: 18px;
 }
 
-/* Receipts: small torn slips, pinned to the stop they belong to. */
-.n-receipts {
+.n-stop-awards {
     list-style: none;
     padding: 0;
-    margin-top: 20px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
+    margin-top: 16px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #d8d8dd;
 }
-.n-receipts li {
-    opacity: 0;
-    transform: translateY(10px) rotate(var(--tilt, -1deg));
-    transition:
-        opacity 0.5s var(--out),
-        transform 0.8s var(--spring-lively);
-    transition-delay: calc(var(--r) * 60ms + 200ms);
+.n-stop-awards li::before,
+.n-stop-team::before {
+    content: "★";
+    margin-right: 10px;
+    color: #ffb28a;
 }
-.n-receipts li:nth-child(even) {
-    --tilt: 1deg;
-}
-.n-stop.on .n-receipts li {
-    opacity: 1;
-    transform: none;
-}
-.n-receipt {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 12px 34px 14px 14px;
-    background: #f2efe8;
-    color: #1d1d21;
+a.n-stop-team {
+    display: block;
     text-decoration: none;
-    font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: 12px;
-    line-height: 1.4;
-    border-radius: 3px 3px 0 0;
-    /* Torn bottom edge. */
-    -webkit-mask: radial-gradient(4px at 50% 100%, transparent 98%, #000) 0 0 / 9px 100% repeat-x;
-    mask: radial-gradient(4px at 50% 100%, transparent 98%, #000) 0 0 / 9px 100% repeat-x;
-    transition: transform 0.5s var(--spring-lively);
 }
-.n-receipt b {
-    font-weight: 600;
-}
-.n-receipt span {
-    color: #5e5e66;
-}
-.n-receipt i {
-    position: absolute;
-    top: 11px;
-    right: 12px;
-    font-style: normal;
-}
-a.n-receipt:hover {
-    transform: translateY(-3px) rotate(-0.6deg);
+a.n-stop-team:hover {
+    color: #fff;
 }
 
 .n-path-foot {
@@ -1334,7 +1349,7 @@ a.n-receipt:hover {
 }
 .n-path-foot p {
     text-align: right;
-    padding-right: calc(84px / 2 + 28px);
+    padding-right: calc(64px / 2 + 28px);
 }
 .n-path-foot ul {
     list-style: none;
@@ -1384,10 +1399,8 @@ a.n-receipt:hover {
         padding: 0 0 0 18px;
     }
 }
-.n-still .n-stop-body > *,
-.n-still .n-receipts li {
+.n-still .n-stop-body > * {
     opacity: 1;
-    transform: none;
 }
 
 /* ------------------------------------------------------------- releases */
@@ -1432,54 +1445,256 @@ a.n-receipt:hover {
 
 /* --------------------------------------------------------------- close */
 
+/* ------------------------------------------------------------ receipts */
+
+.n-ledger {
+    padding: 14svh 0 6svh;
+}
+.n-ledger .n-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: clamp(40px, 7vw, 120px);
+    align-items: start;
+}
+/* SkillGrid reads the main site's tokens; here they are set for the dark page. */
+.n-skills {
+    --color-hairline: #ffffff1a;
+    --color-hairline-strong: #ffffff33;
+    --color-surface: #111114;
+    --color-surface-2: #1b1b20;
+    --color-accent: #ffb28a;
+    --color-fg-muted: var(--mute);
+}
+.n-skills .skill-explorer {
+    margin-top: clamp(32px, 6svh, 56px);
+    max-width: 34rem;
+}
+.n-skills .skill-explorer > h3 {
+    display: none;
+}
+.n-skills .skill-hint {
+    margin-top: 0;
+    font-size: 14px;
+    color: var(--mute);
+}
+/* The brand colours are tuned for a light page; on black every icon is the ink, and the chosen one lights. */
+.n-skills .skill-grid button {
+    color: #d8d8dd;
+}
+.n-skills .skill-grid button:hover,
+.n-skills .skill-grid button[aria-expanded="true"] {
+    color: #fff;
+}
+.n-skills .skill-detail h4 {
+    color: #f5f5f7;
+}
+.n-ledger-list {
+    display: grid;
+    gap: clamp(36px, 6svh, 56px);
+    padding-top: 10px;
+}
+.n-ledger-list h3 {
+    padding-bottom: 14px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--mute);
+    border-bottom: 1px solid #ffffff1c;
+}
+.n-ledger-row {
+    display: grid;
+    grid-template-columns: auto minmax(24px, 1fr) auto;
+    gap: 16px;
+    align-items: baseline;
+    padding: 15px 0;
+    border-bottom: 1px solid #ffffff12;
+    color: #e8e8ec;
+    text-decoration: none;
+    font-size: clamp(15px, 1.15vw, 17px);
+    letter-spacing: -0.01em;
+}
+.n-ledger-row i {
+    align-self: center;
+    border-top: 1px dotted #ffffff2e;
+}
+.n-ledger-row b {
+    font-weight: 400;
+    font-size: 14px;
+    color: var(--mute);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+a.n-ledger-row {
+    transition: color 0.3s;
+}
+a.n-ledger-row:hover {
+    color: #ffb28a;
+}
+a.n-ledger-row:hover b {
+    color: #f5f5f7;
+}
+@media (max-width: 900px) {
+    .n-ledger .n-wrap {
+        grid-template-columns: 1fr;
+    }
+    .n-ledger-row {
+        grid-template-columns: 1fr auto;
+    }
+    .n-ledger-row i {
+        display: none;
+    }
+    .n-ledger-row b {
+        white-space: normal;
+        text-align: right;
+    }
+}
+
+/* --------------------------------------------------------------- close */
+
 .n-close {
-    padding: 26svh 0 8svh;
+    min-height: 100svh;
+    display: flex;
+    align-items: center;
+    padding: 14svh 0 6svh;
+}
+.n-close .n-wrap {
+    width: 100%;
 }
 .n-close-lead {
-    font-size: clamp(22px, 2.4vw, 36px);
+    font-size: clamp(20px, 2vw, 30px);
     font-weight: 600;
     letter-spacing: -0.03em;
     line-height: 1.2;
 }
-.n-email {
-    display: block;
+/* Homeward, seen through the letters: the page closes on a sunset, as it opened on one. */
+.n-close-hi {
     width: fit-content;
-    margin-top: 0.12em;
-    color: #f5f5f7;
-    text-decoration: none;
-    font-weight: 700;
-    letter-spacing: -0.06em;
-    line-height: 1;
     white-space: nowrap;
-    background: linear-gradient(currentColor 0 0) no-repeat 0 100% / 0% 0.04em;
-    padding-bottom: 0.08em;
-    transition: background-size 0.8s var(--out);
+    margin: 0.02em 0 0 -0.05em;
+    font-weight: 750;
+    letter-spacing: -0.07em;
+    line-height: 0.9;
+    padding: 0 0.1em 0.06em 0;
+    color: transparent;
+    background: var(--photo) 50% 50% / cover;
+    -webkit-background-clip: text;
+    background-clip: text;
 }
-.n-email:hover {
-    background-size: 100% 0.04em;
-}
-.n-close-links {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 20px;
-    margin-top: clamp(40px, 7svh, 72px);
-    padding-top: 22px;
-    border-top: 1px solid #ffffff1c;
-}
-.n-close-links div {
+.n-close-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px 28px;
+    align-items: center;
+    gap: 12px 18px;
+    margin-top: clamp(24px, 4svh, 40px);
+}
+.n-close-mail {
+    display: inline-flex;
+    gap: 0.4em;
+    align-items: baseline;
+    color: #f5f5f7;
+    text-decoration: none;
+    font-size: clamp(24px, 3.2vw, 48px);
+    font-weight: 650;
+    letter-spacing: -0.045em;
+}
+.n-close-mail span {
+    background: linear-gradient(currentColor 0 0) no-repeat 0 100% / 0% 2px;
+    padding-bottom: 4px;
+    transition: background-size 0.8s var(--out);
+}
+.n-close-mail:hover span {
+    background-size: 100% 2px;
+}
+.n-close-mail i {
+    font-style: normal;
+    font-weight: 400;
+    color: var(--mute);
+    transition: transform 0.6s var(--spring-lively), color 0.3s;
+}
+.n-close-mail:hover i {
+    color: #ffb28a;
+    transform: translate(3px, -3px);
+}
+.n-close-copy {
+    padding: 9px 16px;
+    border: 1px solid #ffffff2e;
+    border-radius: 999px;
+    background: none;
+    color: #d8d8dd;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+}
+.n-close-copy:hover {
+    border-color: #ffffff66;
+    color: #fff;
+}
+.n-close-copy.on {
+    background: #ffb28a;
+    border-color: #ffb28a;
+    color: #0a0a0b;
+}
+.n-close-links {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-top: clamp(48px, 9svh, 96px);
+    border-top: 1px solid #ffffff1c;
+}
+.n-close-links a {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 12px;
+    padding: 20px 20px 22px 0;
+    color: #f5f5f7;
+    text-decoration: none;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+.n-close-links a + a {
+    padding-left: 20px;
+    border-left: 1px solid #ffffff1c;
+}
+.n-close-links small {
+    grid-row: 2;
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--mute);
+}
+.n-close-links i {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    align-self: center;
+    font-style: normal;
+    font-weight: 400;
+    color: var(--mute);
+    transition: transform 0.6s var(--spring-lively), color 0.3s;
+}
+.n-close-links a:hover i {
+    color: #ffb28a;
+    transform: translateY(var(--nudge, -3px));
+}
+.n-close-links a[href="/resume.pdf"] {
+    --nudge: 3px;
+}
+@media (max-width: 760px) {
+    .n-close-links {
+        grid-template-columns: 1fr 1fr;
+    }
+    .n-close-links a:nth-child(3) {
+        padding-left: 0;
+        border-left: 0;
+    }
+    .n-close-links a:nth-child(n + 3) {
+        border-top: 1px solid #ffffff1c;
+    }
 }
 
 /* Reduced motion: nothing scrubs, so nothing needs the extra scroll. */
 .n-still .n-hero,
 .n-still .n-product {
     height: 100svh;
-}
-.n-close-links > a {
-    white-space: nowrap;
 }
 
 /* Long enough to assemble the camera, turn it to you, go into the lens and take the picture. */

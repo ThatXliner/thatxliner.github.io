@@ -336,7 +336,7 @@ function fitText(el: HTMLElement) {
         el.style.fontSize = "100px";
         const parent = getComputedStyle(el.parentElement!);
         const avail = el.parentElement!.clientWidth - parseFloat(parent.paddingLeft) - parseFloat(parent.paddingRight);
-        el.style.fontSize = `${Math.min(220, (100 * avail) / el.scrollWidth) * 0.98}px`;
+        el.style.fontSize = `${Math.min(Number(el.dataset.fitMax) || 220, (100 * avail) / el.scrollWidth) * 0.98}px`;
     };
     document.fonts.ready.then(fit);
     addEventListener("resize", fit);
@@ -400,6 +400,23 @@ function counters() {
     document.querySelectorAll("[data-count]").forEach((el) => io.observe(el));
 }
 
+function copyButtons() {
+    document.querySelectorAll<HTMLButtonElement>("[data-copy]").forEach((button) => {
+        const label = button.textContent;
+        let timer = 0;
+        button.addEventListener("click", async () => {
+            await navigator.clipboard.writeText(button.dataset.copy!);
+            button.textContent = "Copied";
+            button.classList.add("on");
+            clearTimeout(timer);
+            timer = window.setTimeout(() => {
+                button.textContent = label;
+                button.classList.remove("on");
+            }, 1600);
+        });
+    });
+}
+
 export function initNext() {
     const root = document.documentElement;
     root.classList.add("n-js");
@@ -414,6 +431,7 @@ export function initNext() {
     document.querySelectorAll<HTMLElement>("[data-path]").forEach((s) => scenes.push(pathScene(s)));
     document.querySelectorAll<HTMLElement>("[data-fit]").forEach(fitText);
     reveals();
+    copyButtons();
     // The camera's models are a few megabytes, so they load when the section is a couple of screens away.
     const gear = document.querySelector<HTMLElement>("[data-gear]");
     if (gear) {

@@ -17,8 +17,12 @@ import { getAllRepositories, getForkedRepositories, getGitHubStats } from "../li
 import { getMonthlyDownloads } from "../lib/pypi";
 import { instruments, streaming, getReleases } from "../data/music";
 import { resume } from "../data/resume";
-import { stops, alongTheWay as storyAlongTheWay } from "../data/story";
+import { stops, alongTheWay } from "../data/story";
+import { shipped } from "../data/apps";
+import { libraries, tools, other } from "../data/libraries";
+import SkillGrid from "../components/SkillGrid.astro";
 import aboutPortrait from "../assets/about-portrait.jpg";
+import homewardSky from "../assets/next/homeward-sky.jpg";
 import { serifOutline } from "../data/serif-outline";
 import "../styles/next.css";
 
@@ -38,6 +42,8 @@ const heroSources = await Promise.all(
 const lensPhoto = byTitle("Under Pressure");
 const track = ["Under Pressure", "Counterweight", "Under the Lamps", "Homeward", "Between Innings", "Off Balance"].map(byTitle);
 const photoCount = photographs.length;
+// The sky between Homeward's two trees, cropped from the full-size original so it stays sharp this close.
+const closePhoto = (await getImage({ src: homewardSky, width: 1650, format: "webp" })).src;
 
 // The statement, composed as lines of different sizes rather than one paragraph.
 // A run can be set in the serif, carry a hand-drawn mark that draws itself, open a
@@ -107,25 +113,27 @@ const totals = [
     { value: forks.length, label: "Other people’s projects I’ve patched" },
 ];
 
-// Each award hangs on the stop where it happened.
-const frcReceipts = resume.frcAwards.map((a) => {
-    const [label, detail] = a.label.split(" — ");
-    return { label, detail: `${detail}, ${a.year}`, url: a.url };
-});
-const pathStops = stops.map((stop) => ({
-    ...stop,
-    receipts:
-        stop.icon === "robot"
-            ? frcReceipts
-            : stop.awards.map((award) => {
-                  // "3rd place · Congressional App Challenge" or "picoCTF · 174th of 8,747": the event leads.
-                  const [first, second] = award.split(" · ");
-                  const [label, detail] = /^\d/.test(first) ? [second, first] : [first, second];
-                  return { label, detail, url: undefined as string | undefined };
-              }),
-}));
-const usaco = resume.awards.find((a) => a.label.startsWith("USACO"));
-const alongTheWay = [...storyAlongTheWay, ...(usaco ? [usaco.label.replace(" — ", ", ")] : [])];
+// Everything on The List, for the count on the way out of the open source section.
+const listCount = shipped.length + libraries.length + tools.length + other.length;
+
+// The timeline keeps one line per award; the full ledger lives with the skills.
+type Recognition = { label: string; detail: string; url?: string };
+const recognition: { title: string; rows: Recognition[] }[] = [
+    {
+        title: "Selected recognition",
+        rows: [
+            { label: "Congressional App Challenge 2025", detail: "3rd place, CA-19" },
+            ...resume.awards.map((a) => {
+                const [label, detail] = a.label.split(" — ");
+                return { label, detail, url: a.url };
+            }),
+        ],
+    },
+    {
+        title: "Robotics · FRC Team 3256",
+        rows: resume.frcAwards.map((a) => ({ label: a.label.split(" — ")[0], detail: `${a.label.split(" — ")[1]}, ${a.year}`, url: a.url })),
+    },
+];
 ---
 
 <Layout title="Bryan Hu — Developer, Photographer & Musician">
@@ -247,8 +255,11 @@ const alongTheWay = [...storyAlongTheWay, ...(usaco ? [usaco.label.replace(" —
 
             <section class="n-oss" aria-labelledby="oss-title">
                 <div class="n-wrap">
-                    <h2 class="n-h2" id="oss-title" data-in><span>Open source,</span> <span class="mute">by the numbers.</span></h2>
-                    <p class="n-oss-intro" data-in style="--d:80ms">Alongside the apps, I publish the tools I wish already existed. A few of them got away from me.</p>
+                    <div class="n-oss-head">
+                    <div>
+                        <h2 class="n-h2" id="oss-title" data-in><span>Open source,</span> <span class="mute">by the numbers.</span></h2>
+                        <p class="n-oss-intro" data-in style="--d:80ms">Alongside the apps, I publish the tools I wish already existed. A few of them got away from me.</p>
+                    </div>
                     <dl class="n-stats">
                         {
                             totals.map((stat, i) => (
@@ -259,7 +270,9 @@ const alongTheWay = [...storyAlongTheWay, ...(usaco ? [usaco.label.replace(" —
                             ))
                         }
                     </dl>
+                    </div>
 
+                    <div class="n-oss-grid">
                     {
                         projectsShown.map((project, i) => (
                             <article class="n-oss-item" data-demo>
@@ -275,7 +288,7 @@ const alongTheWay = [...storyAlongTheWay, ...(usaco ? [usaco.label.replace(" —
                                     <p>{project.blurb}</p>
                                     <a class="n-link" href={project.url}>View on GitHub <span aria-hidden="true">↗</span></a>
                                 </div>
-                                <figure class="n-code" data-in style="--d:120ms" aria-label={`${project.name}: ${project.demo.input.file} becomes ${project.demo.output.file}`}>
+                                <figure class="n-code" data-in style={`--d:${120 + i * 80}ms`} aria-label={`${project.name}: ${project.demo.input.file} becomes ${project.demo.output.file}`}>
                                     {[project.demo.input, project.demo.output].map((pane, side) => (
                                         <div class:list={["n-pane", side ? "n-pane-out" : "n-pane-in"]}>
                                             <p class="n-pane-file">{pane.file}</p>
@@ -286,15 +299,15 @@ const alongTheWay = [...storyAlongTheWay, ...(usaco ? [usaco.label.replace(" —
                             </article>
                         ))
                     }
+                    </div>
                 </div>
 
                 <RepositoryMarquee class="n-oss-marquee" />
 
                 <div class="n-wrap">
-                    <a class="n-oss-more" href="/thelist" data-in>
-                        <span>Everything else I’ve made</span>
-                        <span class="mute">Apps, libraries and experiments on The List</span>
-                        <b aria-hidden="true">→</b>
+                    <a class="n-more" href="/thelist">
+                        <span class="n-more-kicker" data-in><b>{listCount}</b> apps, games, libraries and experiments live on The List.</span>
+                        <span class="n-more-title" data-fit data-in style="--d:80ms">Everything else I’ve made<i aria-hidden="true">→</i></span>
                     </a>
                 </div>
             </section>
@@ -403,14 +416,14 @@ const alongTheWay = [...storyAlongTheWay, ...(usaco ? [usaco.label.replace(" —
                     </div>
                     <div>
                         <h2 class="n-h2" id="path-title" data-in><span>How I</span> <span class="mute">got here.</span></h2>
-                        <p class="n-path-lede" data-in style="--d:80ms">Music, software, and learning to build with other people. The awards are pinned to where they happened.</p>
+                        <p class="n-path-lede" data-in style="--d:80ms">Music, software, and learning to build with other people.</p>
                     </div>
                 </header>
 
                 <ol class="n-stops" data-stops>
                     <div class="n-thread" aria-hidden="true"><i data-thread></i></div>
                     {
-                        pathStops.map((stop) => (
+                        stops.map((stop) => (
                             <li class="n-stop" data-stop>
                                 <p class="n-stop-year">{stop.year}</p>
                                 <div class="n-badge" aria-hidden="true">
@@ -420,22 +433,8 @@ const alongTheWay = [...storyAlongTheWay, ...(usaco ? [usaco.label.replace(" —
                                 <div class="n-stop-body">
                                     <h3>{stop.title}</h3>
                                     <p>{stop.body}</p>
-                                    {stop.receipts.length > 0 && (
-                                        <ul class="n-receipts">
-                                            {stop.receipts.map((receipt, r) => {
-                                                const Tag = receipt.url ? "a" : "span";
-                                                return (
-                                                    <li style={`--r:${r}`}>
-                                                        <Tag class="n-receipt" href={receipt.url}>
-                                                            <b>{receipt.label}</b>
-                                                            <span>{receipt.detail}</span>
-                                                            {receipt.url && <i aria-hidden="true">↗</i>}
-                                                        </Tag>
-                                                    </li>
-                                                );
-                                            })}
-                                        </ul>
-                                    )}
+                                    {stop.awards.length > 0 && <ul class="n-stop-awards">{stop.awards.map((award) => <li>{award}</li>)}</ul>}
+                                    {stop.team && <a class="n-stop-awards n-stop-team" href="#receipts">With FRC Team 3256 · {resume.frcAwards.length} team awards <span aria-hidden="true">↓</span></a>}
                                     {stop.link && <a class="n-link" href={stop.link}>{stop.linkText} <span aria-hidden="true">→</span></a>}
                                 </div>
                             </li>
@@ -450,17 +449,48 @@ const alongTheWay = [...storyAlongTheWay, ...(usaco ? [usaco.label.replace(" —
             </div>
         </section>
 
+        <section class="n-ledger" id="receipts" aria-labelledby="receipts-title">
+            <div class="n-wrap">
+                <div class="n-ledger-skills">
+                    <h2 class="n-h2" id="receipts-title" data-in><span>The</span> <span class="mute">receipts.</span></h2>
+                    <div class="n-skills" data-in style="--d:80ms"><SkillGrid /></div>
+                </div>
+                <div class="n-ledger-list">
+                    {
+                        recognition.map((group, g) => (
+                            <section data-in style={`--d:${g * 100}ms`} aria-label={group.title}>
+                                <h3>{group.title}</h3>
+                                {group.rows.map((row) => {
+                                    const Tag = row.url ? "a" : "div";
+                                    return (
+                                        <Tag class="n-ledger-row" href={row.url}>
+                                            <span>{row.label}</span>
+                                            <i aria-hidden="true"></i>
+                                            <b>{row.detail}{row.url && <span aria-hidden="true"> ↗</span>}</b>
+                                        </Tag>
+                                    );
+                                })}
+                            </section>
+                        ))
+                    }
+                </div>
+            </div>
+        </section>
+
+        <!-- A second sunset, Homeward, seen through the last words on the page. -->
         <section class="n-close" id="contact" aria-labelledby="close-title">
             <div class="n-wrap">
-                <h2 class="n-close-lead" id="close-title" data-in><span>I build things,</span> <span class="mute">then I rebuild them. Say hi.</span></h2>
-                <a class="n-email" href={`mailto:${resume.email}`} data-fit data-in>{resume.email}</a>
-                <a class="n-pill n-close-resume" href="/resume.pdf" download="BryanHu_Resume.pdf" data-in>Résumé <span aria-hidden="true">↓</span></a>
-                <nav class="n-close-links" aria-label="Elsewhere" data-in>
-                    <div>
-                        <a class="n-link" href={`https://github.com/${resume.github}`}>GitHub <span aria-hidden="true">↗</span></a>
-                        <a class="n-link" href={`https://www.linkedin.com/in/${resume.linkedin}/`}>LinkedIn <span aria-hidden="true">↗</span></a>
-                    </div>
-                    <a class="n-link" href="#top">Back to top <span aria-hidden="true">↑</span></a>
+                <p class="n-close-lead" data-in>I build things, <span class="mute">then I rebuild them.</span></p>
+                <h2 class="n-close-hi" id="close-title" data-fit data-fit-max="400" data-in style={`--d:80ms;--photo:url(${closePhoto})`}>Say hi.</h2>
+                <div class="n-close-actions" data-in style="--d:160ms">
+                    <a class="n-close-mail" href={`mailto:${resume.email}`}><span>{resume.email}</span><i aria-hidden="true">↗</i></a>
+                    <button class="n-close-copy" type="button" data-copy={resume.email}>Copy</button>
+                </div>
+                <nav class="n-close-links" aria-label="Elsewhere" data-in style="--d:220ms">
+                    <a href="/resume.pdf" download="BryanHu_Resume.pdf"><span>Résumé</span><small>PDF</small><i aria-hidden="true">↓</i></a>
+                    <a href={`https://github.com/${resume.github}`}><span>GitHub</span><small>@{resume.github}</small><i aria-hidden="true">↗</i></a>
+                    <a href={`https://www.linkedin.com/in/${resume.linkedin}/`}><span>LinkedIn</span><small>in/{resume.linkedin}</small><i aria-hidden="true">↗</i></a>
+                    <a href="#top"><span>Back to top</span><small>Bryan Hu</small><i aria-hidden="true">↑</i></a>
                 </nav>
             </div>
         </section>
