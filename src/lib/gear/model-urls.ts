@@ -6,7 +6,7 @@ const VERSIONS: Record<string, string> = {
 
 /** Decimated copies for scenes where a camera is one prop among many. */
 const LITE: Record<string, string> = {
-    r7: "1",
+    r7: "2",
     c200: "1",
 };
 
