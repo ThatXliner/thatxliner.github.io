@@ -1697,103 +1697,98 @@ a.n-ledger-row:hover b {
     height: 100svh;
 }
 
-/* Long enough to assemble the camera, turn it to you, go into the lens and take the picture. */
+/* The kit, as a spec sheet beside its heading. */
 .n-gear {
-    height: 400svh;
+    padding: clamp(64px, 14svh, 160px) 0 10svh;
 }
-.n-gear-canvas {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    transition: opacity 1.2s var(--out);
+.n-gear .n-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: clamp(40px, 7vw, 120px);
+    align-items: start;
 }
-.n-gear.is-loaded .n-gear-canvas {
-    opacity: 1;
-}
-
-/* The photograph the shutter takes. It sits behind the camera's canvas and shows
-   through the aperture as the blades open. */
-.n-gear-canvas {
-    z-index: 1;
-}
-.n-lens {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-}
-.n-lens-photo {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    opacity: 0;
-}
-.n-lens-cap {
-    position: absolute;
-    z-index: 2;
-    left: var(--edge);
-    bottom: clamp(24px, 5svh, 48px);
-    display: flex;
-    gap: 14px;
-    font-size: 13px;
-    color: #f5f5f7;
-    text-shadow: 0 1px 12px #0009;
-    opacity: 0;
-}
-.n-lens-cap span + span {
-    color: #f5f5f7a6;
-}
-/* Develops out of the flash once the blades have shut, as they open again. */
-.n-lens[data-fired] .n-lens-photo {
-    animation: n-develop 1.8s 0.14s both;
-}
-.n-lens[data-fired] .n-lens-cap {
-    transition: opacity 0.8s 1.1s var(--out);
-    opacity: 1;
-}
-@keyframes n-develop {
-    0% {
-        opacity: 0;
-        filter: brightness(3) saturate(0) blur(10px);
-    }
-    8% {
-        opacity: 1;
-    }
-    100% {
-        opacity: 1;
-        filter: brightness(1) saturate(1) blur(0);
-    }
-}
-.n-gear-copy {
-    position: absolute;
-    z-index: 2;
-    opacity: calc(1 - var(--turn, 0) * 1.5);
-    left: var(--edge);
-    bottom: clamp(40px, 9svh, 100px);
+.n-gear-head p {
+    margin-top: 24px;
     max-width: 30rem;
-}
-.n-gear-copy p {
-    margin-top: 20px;
     font-size: clamp(16px, 1.3vw, 19px);
     line-height: 1.5;
     color: var(--mute);
 }
-.n-gear-copy .n-gear-spec {
-    margin-top: 14px;
-    font-size: 13px;
+.n-kit {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: clamp(15px, 1.15vw, 17px);
+    letter-spacing: -0.01em;
+}
+.n-kit tbody + tbody .n-kit-group th {
+    padding-top: clamp(36px, 6svh, 56px);
+}
+.n-kit .n-kit-group th {
+    padding-bottom: 14px;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+    color: var(--mute);
+    border-bottom: 1px solid #ffffff1c;
+}
+.n-kit tr:not(.n-kit-group) > * {
+    padding: 16px 0;
+    border-bottom: 1px solid #ffffff12;
+    vertical-align: baseline;
+}
+.n-kit th[scope="row"] {
+    padding-right: 24px;
+    font-weight: 500;
+    text-align: left;
+    color: #f5f5f7;
+}
+.n-kit td {
     color: #c9c9ce;
+    white-space: nowrap;
+}
+.n-kit td span {
+    color: var(--mute);
+}
+.n-kit td:last-child {
+    padding-left: 24px;
+    text-align: right;
+    font-size: 14px;
     font-variant-numeric: tabular-nums;
 }
-.n-still .n-gear {
-    height: 100svh;
+.n-kit a {
+    color: var(--mute);
+    text-decoration: none;
+    transition: color 0.3s;
 }
-/* A phone scrolls a screen with a flick, so the same story fits in less track. */
-@media (max-width: 760px) {
-    .n-gear {
-        height: 250svh;
+.n-kit a:hover {
+    color: #ffb28a;
+}
+@media (max-width: 860px) {
+    .n-gear .n-wrap {
+        grid-template-columns: 1fr;
+    }
+}
+/* On a phone each row is the name over its spec, with the count on the right. */
+@media (max-width: 560px) {
+    .n-kit tr:not(.n-kit-group) {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        padding: 14px 0;
+        border-bottom: 1px solid #ffffff12;
+    }
+    .n-kit tr:not(.n-kit-group) > * {
+        padding: 0;
+        border: 0;
+    }
+    .n-kit th[scope="row"] {
+        grid-column: 1 / -1;
+        padding: 0 0 4px;
+    }
+    .n-kit td {
+        font-size: 14px;
+    }
+    .n-kit td:last-child {
+        padding: 0;
     }
 }
 

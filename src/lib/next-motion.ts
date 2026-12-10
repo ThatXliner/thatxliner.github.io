@@ -432,24 +432,6 @@ export function initNext() {
     document.querySelectorAll<HTMLElement>("[data-fit]").forEach(fitText);
     reveals();
     copyButtons();
-    // The camera's models are a few megabytes, so they load when the section is a few screens away,
-    // early enough that a phone has them before it scrolls there.
-    const gear = document.querySelector<HTMLElement>("[data-gear]");
-    if (gear) {
-        const io = new IntersectionObserver(
-            (entries) => {
-                if (!entries.some((e) => e.isIntersecting)) return;
-                io.disconnect();
-                import("./next-camera").then(({ initCamera }) =>
-                    initCamera(gear, gear.querySelector("[data-gear-canvas]")!, motionEnabled()).catch((error) =>
-                        console.error("The camera could not load", error),
-                    ),
-                );
-            },
-            { rootMargin: "500% 0px" },
-        );
-        io.observe(gear);
-    }
     if (motionEnabled()) {
         demos();
         counters();
