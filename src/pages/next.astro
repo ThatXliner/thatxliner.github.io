@@ -24,6 +24,7 @@ import SkillGrid from "../components/SkillGrid.astro";
 import aboutPortrait from "../assets/about-portrait.jpg";
 import homewardSky from "../assets/next/homeward-sky.jpg";
 import { serifOutline } from "../data/serif-outline";
+import { bodies, lenses } from "../lib/gear/catalog";
 import "../styles/next.css";
 
 const byTitle = (title: string) => {
@@ -38,12 +39,30 @@ const heroSources = await Promise.all(
 );
 
 // Six, not ten: the strongest of Bryan's featured frames, the R7's keeper first.
-// The frame the R7 takes at the end of the gear section; the track below opens on it.
-const lensPhoto = byTitle("Under Pressure");
 const track = ["Under Pressure", "Counterweight", "Under the Lamps", "Homeward", "Between Innings", "Off Balance"].map(byTitle);
 const photoCount = photographs.length;
 // The sky between Homeward's two trees, cropped from the full-size original so it stays sharp this close.
 const closePhoto = (await getImage({ src: homewardSky, width: 1650, format: "webp" })).src;
+
+// The kit, as a spec sheet. Bodies say how many of the photographs they took.
+const framesBy = (name: string) => photographs.filter((p) => p.camera === `Canon ${name}`).length;
+const lensName = (l: (typeof lenses)[number]) => (l.detail.startsWith("f/") ? `${l.name} ${l.detail}` : `${l.name} ${l.aperture} ${l.detail}`);
+const kit = [
+    {
+        group: "Bodies",
+        rows: bodies.filter((b) => b.kit === "owned").map((b) => ({ name: `Canon ${b.name}`, kind: b.type, spec: b.sensor, frames: framesBy(b.name) })),
+    },
+    {
+        group: "Lenses",
+        rows: lenses
+            .filter((l) => l.kit === "owned")
+            .map((l) => ({ name: lensName(l), kind: l.range.includes("–") ? "Zoom" : "Prime", spec: l.range, frames: 0 })),
+    },
+    {
+        group: "On set",
+        rows: bodies.filter((b) => b.kit === "available").map((b) => ({ name: `Canon ${b.name}`, kind: b.type, spec: b.sensor, frames: 0 })),
+    },
+];
 
 // The statement, composed as lines of different sizes rather than one paragraph.
 // A run can be set in the serif, carry a hand-drawn mark that draws itself, open a
@@ -313,19 +332,26 @@ const recognition: { title: string; rows: Recognition[] }[] = [
             </section>
         </div>
 
-        <!-- The camera, from the gear viewer models, assembling from an exploded view as you scroll. -->
-        <section class="n-gear" data-gear aria-labelledby="gear-title">
-            <div class="n-sticky">
-                <canvas class="n-gear-canvas" data-gear-canvas role="img" aria-label="The Canon EOS R7 with an EF 28–135mm lens, assembling from its parts and turning to face you"></canvas>
-                <div class="n-lens" data-lens aria-hidden="true">
-                    <Image class="n-lens-photo" src={lensPhoto.image} alt="" widths={[960, 1600, 2400]} sizes="100vw" loading="lazy" />
-                    <p class="n-lens-cap"><span>{lensPhoto.title}</span><span>{lensPhoto.camera.replace("Canon EOS ", "")} · {lensPhoto.date}</span></p>
-                </div>
-                <div class="n-gear-copy">
-                    <h2 class="n-h2" id="gear-title" data-in><span>The one</span> <span class="mute">I carry.</span></h2>
+        <section class="n-gear" aria-labelledby="gear-title">
+            <div class="n-wrap">
+                <div class="n-gear-head">
+                    <h2 class="n-h2" id="gear-title" data-in><span>In</span> <span class="mute">the bag.</span></h2>
                     <p data-in style="--d:80ms">I photograph, operate cameras, and switch live productions. Then comes the editing, color grading, and sound.</p>
-                    <p class="n-gear-spec" data-in style="--d:160ms">Canon EOS R7 · EF 28–135mm f/3.5–5.6 IS USM</p>
                 </div>
+                <table class="n-kit">
+                    {kit.map(({ group, rows }) => (
+                        <tbody data-in>
+                            <tr class="n-kit-group"><th colspan="3" scope="rowgroup">{group}</th></tr>
+                            {rows.map((row) => (
+                                <tr>
+                                    <th scope="row">{row.name}</th>
+                                    <td>{row.kind} <span>· {row.spec}</span></td>
+                                    <td>{row.frames > 0 && <a href="/photography">{row.frames} photos →</a>}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    ))}
+                </table>
             </div>
         </section>
 
