@@ -183,15 +183,17 @@ export const resume = {
       years: 9,
       highlight: "Solo Pianist",
       awards: [
-        "CM Level 10, State Honors",
-        "USOMC Intermediate Baroque — 3rd Place, 2023",
+        "CM Level 10, State Honors at Levels 8 and 9",
+        "US Open Music Competition, Baroque — 3rd Place, 2023",
+        "Encore Competition for Young Musicians — Honorable Mention, 2023",
+        "US International Music Competition — Finalist, 2024",
       ],
     },
     {
       instrument: "Trombone",
       years: 8,
       highlight: "HS Band & Jazz Band",
-      awards: ["2nd Place — Folsom Jazz Festival, 2025"],
+      awards: ["Folsom Jazz Festival, Jazz Big Band — 2nd Place, 2026"],
     },
   ],
 
