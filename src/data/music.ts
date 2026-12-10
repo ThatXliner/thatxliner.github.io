@@ -6,8 +6,25 @@ export interface Instrument {
 }
 
 export const instruments: Instrument[] = [
-    { name: "Piano", since: 2017, role: "Solo pianist", awards: ["Certificate of Merit Level 10, State Honors", "3rd place, USOMC Intermediate Baroque (2023)"] },
-    { name: "Trombone", since: 2018, role: "Concert band & jazz band", awards: ["2nd place, Folsom Jazz Festival (2025)"] },
+    {
+        name: "Piano",
+        since: 2017,
+        role: "Solo pianist",
+        awards: [
+            "Certificate of Merit Level 10, State Honors at Levels 8 and 9",
+            "3rd place, US Open Music Competition, Baroque (2023)",
+            "Honorable Mention, Encore Competition for Young Musicians (2023)",
+            "Finalist, US International Music Competition (2024)",
+        ],
+    },
+    {
+        name: "Trombone",
+        since: 2018,
+        role: "Concert band & jazz band",
+        awards: [
+            "2nd place, Folsom Jazz Festival, Jazz Big Band (2026)",
+        ],
+    },
 ];
 
 export const streaming = {
