@@ -1790,4 +1790,10 @@ a.n-ledger-row:hover b {
 .n-still .n-gear {
     height: 100svh;
 }
+/* A phone scrolls a screen with a flick, so the same story fits in less track. */
+@media (max-width: 760px) {
+    .n-gear {
+        height: 250svh;
+    }
+}
 
