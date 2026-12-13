@@ -418,9 +418,9 @@ function copyButtons() {
 }
 
 /**
- * Look within: a lens over the portrait shows a galaxy inside his head. It opens once when
- * the portrait comes into view, then on hover, or for a few seconds where you tap. Closed,
- * the portrait is just him. Its images load when the portrait is near.
+ * Look within: a glass lens follows the pointer over the portrait and shows his head made of
+ * a galaxy. A phone has no hover, so there it opens once when the portrait comes into view,
+ * then for a few seconds where you tap. Its images load when the portrait is near.
  */
 function lookWithin() {
     const el = document.querySelector<HTMLElement>("[data-within]");
@@ -444,9 +444,6 @@ function lookWithin() {
         el.style.setProperty("--x", `${(x * 100).toFixed(2)}%`);
         el.style.setProperty("--y", `${(y * 100).toFixed(2)}%`);
         el.style.setProperty("--s", s.toFixed(3));
-        // The galaxy sits deeper than the face, so it slides the other way.
-        el.style.setProperty("--px", `${(-(x - REST.x) * 40).toFixed(2)}cqw`);
-        el.style.setProperty("--py", `${(-(y - REST.y) * 40).toFixed(2)}cqw`);
         const settled = Math.abs(tx - x) + Math.abs(ty - y) + Math.abs((open ? 1 : 0) - s) < 0.001;
         if (visible && (!settled || now < until)) frame = requestAnimationFrame(tick);
     };
@@ -476,11 +473,12 @@ function lookWithin() {
     // The galaxy and the head's mask load a screen ahead; the peek waits for them.
     let ready: Promise<unknown> | null = null;
     const load = () => {
-        const { galaxy, head } = el.dataset;
+        const { me, galaxy, head } = el.dataset;
+        el.style.setProperty("--me", `url(${me})`);
         el.style.setProperty("--galaxy", `url(${galaxy})`);
         el.style.setProperty("--head", `url(${head})`);
         ready = Promise.all(
-            [galaxy, head].map((src) => {
+            [me, galaxy, head].map((src) => {
                 const img = new Image();
                 img.src = src!;
                 return img.decode().catch(() => {});
@@ -500,8 +498,8 @@ function lookWithin() {
     new IntersectionObserver(
         ([entry]) => {
             visible = entry.isIntersecting;
-            // Once, so everyone sees what the portrait hides.
-            if (entry.intersectionRatio > 0.6 && !peeked) {
+            // Without hover, once, so a phone sees what the portrait hides.
+            if (entry.intersectionRatio > 0.6 && !peeked && matchMedia("(hover: none)").matches) {
                 peeked = true;
                 if (!ready) load();
                 ready!.then(() => {

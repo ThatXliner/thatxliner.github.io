@@ -70,6 +70,7 @@ const kit = [
 // (M51) is NASA/ESA Hubble, public domain; the mask is the portrait's person mask from
 // Apple Vision, cut off below the chin.
 const within = {
+    me: (await getImage({ src: aboutPortrait, width: 800, format: "webp" })).src,
     galaxy: (await getImage({ src: whirlpool, width: 900, format: "webp" })).src,
     head: (await getImage({ src: headMask, format: "webp" })).src,
 };
@@ -447,9 +448,10 @@ const recognition: { title: string; rows: Recognition[] }[] = [
         <section class="n-path" id="path" data-path aria-labelledby="path-title">
             <div class="n-wrap">
                 <header class="n-path-head">
-                    <div class="n-path-portrait" data-in data-within data-galaxy={within.galaxy} data-head={within.head}>
+                    <div class="n-path-portrait" data-in data-within data-me={within.me} data-galaxy={within.galaxy} data-head={within.head}>
                         <Image src={aboutPortrait} alt="Bryan Hu, smiling, in a black hoodie" widths={[480, 800, 1100]} sizes="(max-width: 760px) 70vw, 30vw" format="webp" loading="lazy" />
-                        <div class="n-within" aria-hidden="true"><div class="n-within-head"><i></i></div></div>
+                        <div class="n-within" aria-hidden="true"><div class="n-within-head"><b></b><i></i></div></div>
+                        <span class="n-within-glass" aria-hidden="true"></span>
                         <span class="n-within-ring" aria-hidden="true"></span>
                         <p class="n-within-hint" aria-hidden="true"><span class="hover">Hover to look within</span><span class="tap">Tap to look within</span></p>
                     </div>
