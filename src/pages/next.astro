@@ -23,6 +23,8 @@ import { libraries, tools, other } from "../data/libraries";
 import SkillGrid from "../components/SkillGrid.astro";
 import aboutPortrait from "../assets/about-portrait.jpg";
 import homewardSky from "../assets/next/homeward-sky.jpg";
+import whirlpool from "../assets/next/whirlpool-galaxy.jpg";
+import headMask from "../assets/next/portrait-head-mask.png";
 import { serifOutline } from "../data/serif-outline";
 import { bodies, lenses } from "../lib/gear/catalog";
 import "../styles/next.css";
@@ -63,6 +65,14 @@ const kit = [
         rows: bodies.filter((b) => b.kit === "available").map((b) => ({ name: `Canon ${b.name}`, kind: b.type, spec: b.sensor, frames: 0 })),
     },
 ];
+
+// Look within: a lens over the portrait shows a galaxy where his head is. The Whirlpool
+// (M51) is NASA/ESA Hubble, public domain; the mask is the portrait's person mask from
+// Apple Vision, cut off below the chin.
+const within = {
+    galaxy: (await getImage({ src: whirlpool, width: 900, format: "webp" })).src,
+    head: (await getImage({ src: headMask, format: "webp" })).src,
+};
 
 // The statement, composed as lines of different sizes rather than one paragraph.
 // A run can be set in the serif, carry a hand-drawn mark that draws itself, open a
@@ -437,8 +447,11 @@ const recognition: { title: string; rows: Recognition[] }[] = [
         <section class="n-path" id="path" data-path aria-labelledby="path-title">
             <div class="n-wrap">
                 <header class="n-path-head">
-                    <div class="n-path-portrait" data-in>
+                    <div class="n-path-portrait" data-in data-within data-galaxy={within.galaxy} data-head={within.head}>
                         <Image src={aboutPortrait} alt="Bryan Hu, smiling, in a black hoodie" widths={[480, 800, 1100]} sizes="(max-width: 760px) 70vw, 30vw" format="webp" loading="lazy" />
+                        <div class="n-within" aria-hidden="true"><div class="n-within-head"><i></i></div></div>
+                        <span class="n-within-ring" aria-hidden="true"></span>
+                        <p class="n-within-hint" aria-hidden="true"><span class="hover">Hover to look within</span><span class="tap">Tap to look within</span></p>
                     </div>
                     <div>
                         <h2 class="n-h2" id="path-title" data-in><span>How I</span> <span class="mute">got here.</span></h2>

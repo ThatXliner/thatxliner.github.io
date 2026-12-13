@@ -1210,6 +1210,114 @@ a.n-row:hover .n-row-meta b {
     object-position: 50% 22%;
     display: block;
 }
+/* Look within: inside the lens, his head is a window onto the Whirlpool galaxy. */
+/* The lens's radius is a share of the portrait's width, through its container units. */
+.n-path-portrait {
+    position: relative;
+    container-type: inline-size;
+    --x: 48.6%;
+    --y: 31%;
+    --r: 21cqw;
+    --s: 0;
+}
+.n-within {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    -webkit-mask: radial-gradient(circle calc(var(--r) * var(--s)) at var(--x) var(--y), #000 calc(100% - 1px), transparent);
+    mask: radial-gradient(circle calc(var(--r) * var(--s)) at var(--x) var(--y), #000 calc(100% - 1px), transparent);
+}
+.n-within-head {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: radial-gradient(circle 40cqw at 48.6% 31%, #141634, #04040c 70%);
+    -webkit-mask: var(--head) 50% 22% / cover no-repeat;
+    mask: var(--head) 50% 22% / cover no-repeat;
+    /* A lens magnifies a little. */
+    transform: scale(1.06);
+    transform-origin: var(--x) var(--y);
+}
+/* The whole spiral fits inside his head, turning very slowly, and slides against the lens. */
+.n-within-head i {
+    position: absolute;
+    left: calc(48.6% - 30cqw + var(--px, 0cqw));
+    top: calc(31% - 30cqw + var(--py, 0cqw));
+    width: 60cqw;
+    aspect-ratio: 1;
+    background: var(--galaxy) center / cover no-repeat;
+    filter: saturate(1.35) brightness(1.15);
+    -webkit-mask: radial-gradient(closest-side, #000 62%, transparent);
+    mask: radial-gradient(closest-side, #000 62%, transparent);
+    animation: n-galaxy 240s linear infinite;
+}
+/* The hint, until the lens opens. */
+.n-within-hint {
+    position: absolute;
+    left: 14px;
+    bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: #f5f5f7d9;
+    text-shadow: 0 1px 8px #000c;
+    opacity: calc(1 - var(--s) * 2);
+    pointer-events: none;
+}
+.n-within-hint::before {
+    content: "";
+    width: 9px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1.5px solid #e8cd94;
+}
+.n-path-portrait {
+    cursor: zoom-in;
+}
+@media (hover: none) {
+    .n-within-hint .hover {
+        display: none;
+    }
+}
+@media (hover: hover) {
+    .n-within-hint .tap {
+        display: none;
+    }
+}
+@keyframes n-galaxy {
+    to {
+        rotate: 1turn;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .n-within-head i {
+        animation: none;
+    }
+}
+/* Glass darkens toward its rim. */
+.n-within::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle var(--r) at var(--x) var(--y), transparent 72%, #0000004d);
+}
+.n-within-ring {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: calc(var(--r) * 2);
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    scale: var(--s);
+    opacity: min(1, calc(var(--s) * 3));
+    border-radius: 50%;
+    pointer-events: none;
+    background: conic-gradient(from 210deg, #f6e3b4, #9c7638, #e8cd94, #6f5122, #d9b876, #f6e3b4);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+    filter: drop-shadow(0 6px 14px #000a);
+}
 .n-path-lede {
     margin-top: 24px;
     max-width: 32ch;

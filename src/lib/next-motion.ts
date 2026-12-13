@@ -417,6 +417,104 @@ function copyButtons() {
     });
 }
 
+/**
+ * Look within: a lens over the portrait shows a galaxy inside his head. It opens once when
+ * the portrait comes into view, then on hover, or for a few seconds where you tap. Closed,
+ * the portrait is just him. Its images load when the portrait is near.
+ */
+function lookWithin() {
+    const el = document.querySelector<HTMLElement>("[data-within]");
+    if (!el) return;
+    const animate = motionEnabled();
+    // The middle of the head, as a share of the portrait's box.
+    const REST = { x: 0.486, y: 0.31 };
+    let x = REST.x, y = REST.y, tx = x, ty = y, s = 0, until = 0, peeked = false, hovering = false, visible = false, frame = 0;
+
+    const tick = (now: number) => {
+        frame = 0;
+        const open = hovering || now < until;
+        if (!open) {
+            tx = REST.x;
+            ty = REST.y;
+        }
+        const k = animate ? 0.14 : 1;
+        x += (tx - x) * k;
+        y += (ty - y) * k;
+        s += ((open ? 1 : 0) - s) * (animate ? 0.12 : 1);
+        el.style.setProperty("--x", `${(x * 100).toFixed(2)}%`);
+        el.style.setProperty("--y", `${(y * 100).toFixed(2)}%`);
+        el.style.setProperty("--s", s.toFixed(3));
+        // The galaxy sits deeper than the face, so it slides the other way.
+        el.style.setProperty("--px", `${(-(x - REST.x) * 40).toFixed(2)}cqw`);
+        el.style.setProperty("--py", `${(-(y - REST.y) * 40).toFixed(2)}cqw`);
+        const settled = Math.abs(tx - x) + Math.abs(ty - y) + Math.abs((open ? 1 : 0) - s) < 0.001;
+        if (visible && (!settled || now < until)) frame = requestAnimationFrame(tick);
+    };
+    const wake = () => {
+        if (!frame) frame = requestAnimationFrame(tick);
+    };
+    const point = (e: PointerEvent) => {
+        const r = el.getBoundingClientRect();
+        tx = (e.clientX - r.left) / r.width;
+        ty = (e.clientY - r.top) / r.height;
+        wake();
+    };
+    el.addEventListener("pointermove", (e) => {
+        if (e.pointerType !== "mouse") return;
+        hovering = true;
+        point(e);
+    });
+    el.addEventListener("pointerleave", () => {
+        hovering = false;
+        wake();
+    });
+    el.addEventListener("pointerdown", (e) => {
+        until = performance.now() + 3500;
+        point(e);
+    });
+
+    // The galaxy and the head's mask load a screen ahead; the peek waits for them.
+    let ready: Promise<unknown> | null = null;
+    const load = () => {
+        const { galaxy, head } = el.dataset;
+        el.style.setProperty("--galaxy", `url(${galaxy})`);
+        el.style.setProperty("--head", `url(${head})`);
+        ready = Promise.all(
+            [galaxy, head].map((src) => {
+                const img = new Image();
+                img.src = src!;
+                return img.decode().catch(() => {});
+            }),
+        );
+    };
+    const ahead = new IntersectionObserver(
+        ([entry]) => {
+            if (!entry.isIntersecting) return;
+            ahead.disconnect();
+            load();
+        },
+        { rootMargin: "100% 0px" },
+    );
+    ahead.observe(el);
+
+    new IntersectionObserver(
+        ([entry]) => {
+            visible = entry.isIntersecting;
+            // Once, so everyone sees what the portrait hides.
+            if (entry.intersectionRatio > 0.6 && !peeked) {
+                peeked = true;
+                if (!ready) load();
+                ready!.then(() => {
+                    until = performance.now() + 2600;
+                    wake();
+                });
+            }
+            if (visible) wake();
+        },
+        { threshold: [0, 0.6] },
+    ).observe(el);
+}
+
 export function initNext() {
     const root = document.documentElement;
     root.classList.add("n-js");
@@ -432,6 +530,7 @@ export function initNext() {
     document.querySelectorAll<HTMLElement>("[data-fit]").forEach(fitText);
     reveals();
     copyButtons();
+    lookWithin();
     if (motionEnabled()) {
         demos();
         counters();
