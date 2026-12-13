@@ -15,11 +15,23 @@ export interface Stop {
     cards: { chapter: ChapterId; from: number; to: number }[];
     /** Share of the scroll relative to other stops (default 1). */
     weight?: number;
+    /**
+     * Metres above (+) or below (-) its path the laptop meets the cloud at this stop's start (`in`)
+     * and end (`out`), so it visibly climbs into the cloud or drops out of it.
+     */
+    rise?: { in?: number; out?: number };
 }
 
 const only = (chapter: ChapterId) => [{ chapter, from: 0.04, to: 1 }];
 
 export const VARIANTS = {
+    /** One flight with no cuts: each place hands over to the next through cloud. */
+    one: [
+        { module: school.literal, cards: only("school"), rise: { out: 22 } },
+        { module: club.literal, cards: only("club"), rise: { in: -7, out: -10 } },
+        { module: robot.literal, cards: only("robot"), rise: { in: 7 } },
+        { module: home.literal, cards: only("home") },
+    ],
     /** Real places, one per stop. */
     literal: [
         { module: music.literal, cards: only("music") },
