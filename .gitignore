@@ -5,7 +5,8 @@ dist/
 .astro/
 
 # dependencies
-node_modules/
+# No slash: a worktree links node_modules to another checkout, and a link is not a directory.
+node_modules
 
 # logs
 npm-debug.log*
