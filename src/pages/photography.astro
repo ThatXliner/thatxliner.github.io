@@ -123,6 +123,7 @@ const galleryPhotos = await Promise.all(
                             <figcaption>
                                 <h2>{photo.title}</h2>
                                 <p class="t-caption">{photo.date} · {photo.camera}</p>
+                                {photo.award && <p class="t-caption award">{photo.award}</p>}
                             </figcaption>
                         </figure>
                     ))
@@ -264,6 +265,10 @@ const galleryPhotos = await Promise.all(
         justify-content: space-between;
         gap: 0.125rem 1rem;
         margin-top: 0.625rem;
+    }
+    figcaption .award {
+        flex-basis: 100%;
+        color: var(--color-fg);
     }
     figcaption h2 {
         font-size: 0.9375rem;

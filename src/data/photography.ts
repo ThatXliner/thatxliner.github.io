@@ -32,6 +32,7 @@ import marketStreet from "@/assets/photography/market-street.webp";
 import moonOverTheHills from "@/assets/photography/moon-over-the-hills.webp";
 import northbound from "@/assets/photography/northbound.webp";
 import offBalance from "@/assets/photography/off-balance.webp";
+import october from "@/assets/photography/october.webp";
 import offDuty from "@/assets/photography/off-duty.webp";
 import oldLimbs from "@/assets/photography/old-limbs.webp";
 import onTheArches from "@/assets/photography/on-the-arches.webp";
@@ -61,11 +62,22 @@ export interface Photograph {
     camera: "Canon EOS 40D" | "Canon EOS R7";
     image: ImageMetadata;
     featured: boolean;
+    /** Recognition this photograph received, shown in its caption. */
+    award?: string;
     /** Reserved for future links to project-specific portfolios. */
     project?: string;
 }
 
 export const photographs: Photograph[] = [
+    {
+        title: "October",
+        alt: "A brick tower and radio mast crown a hilltop of pale new houses above dry golden grass, beneath a teal-green sky with a ridge of hills reflected upside down along the top of the frame.",
+        date: "October 2025",
+        camera: "Canon EOS 40D",
+        featured: true,
+        award: "Excellence Award, Creative Youth Awards 2026",
+        image: october,
+    },
     {
         title: "Counterweight",
         alt: "On a dark stage, a dancer in a flowing white dress tilts forward on one bare foot, arms swept back and one leg extended high behind her, in black and white.",
