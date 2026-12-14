@@ -386,22 +386,53 @@ function demos() {
     document.querySelectorAll("[data-demo] .n-code").forEach((el) => io.observe(el));
 }
 
-/** Numbers count up from zero the first time they come into view. */
+/**
+ * Numbers roll into place the first time they come into view, like an odometer: each digit
+ * is a strip of 0–9 that spins to its value, the ones column furthest, the left-hand digits
+ * landing first. Separators stay still. The number itself stays readable to screen readers.
+ */
 function counters() {
+    const SPINS = 2;
+    const roll = (el: HTMLElement) => {
+        const text = Number(el.dataset.count).toLocaleString("en-US");
+        const digits = [...text].filter((c) => /\d/.test(c)).length;
+        el.setAttribute("aria-label", text);
+        el.textContent = "";
+        let place = digits;
+        for (const c of text) {
+            if (!/\d/.test(c)) {
+                const sep = document.createElement("span");
+                sep.className = "roll-sep";
+                sep.setAttribute("aria-hidden", "true");
+                sep.textContent = c;
+                el.append(sep);
+                continue;
+            }
+            place--;
+            // Lower places spin further, so the ones column is still turning as the rest settle.
+            const stop = Math.round((SPINS * (digits - place)) / digits) * 10 + Number(c);
+            const col = document.createElement("span");
+            col.className = "roll";
+            col.setAttribute("aria-hidden", "true");
+            col.style.setProperty("--stop", String(stop));
+            col.style.setProperty("--i", String(digits - 1 - place));
+            const strip = document.createElement("span");
+            strip.className = "roll-strip";
+            strip.textContent = Array.from({ length: stop + 1 }, (_, n) => n % 10).join("\n");
+            col.append(strip);
+            el.append(col);
+        }
+        el.classList.add("rolling");
+        // One frame at zero, then let the strips run.
+        requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("rolled")));
+    };
+    if (!motionEnabled()) return;
     const io = new IntersectionObserver(
         (entries) =>
             entries.forEach((e) => {
                 if (!e.isIntersecting) return;
                 io.unobserve(e.target);
-                const el = e.target as HTMLElement;
-                const target = Number(el.dataset.count);
-                const t0 = performance.now(), duration = 1600;
-                const tick = (now: number) => {
-                    const t = clamp((now - t0) / duration);
-                    el.textContent = Math.round(target * easeOut(t)).toLocaleString("en-US");
-                    if (t < 1) requestAnimationFrame(tick);
-                };
-                requestAnimationFrame(tick);
+                roll(e.target as HTMLElement);
             }),
         { threshold: 0.6 },
     );
