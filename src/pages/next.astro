@@ -64,6 +64,16 @@ const kit = [
     },
 ];
 
+// Where the hero's buttons go, in page order.
+const jumps = [
+    { label: "Apps", href: "#work" },
+    { label: "Open source", href: "#open-source" },
+    { label: "Photographs", href: "#photographs" },
+    { label: "Music", href: "#music" },
+    { label: "My story", href: "#path" },
+    { label: "Say hi", href: "#contact" },
+];
+
 // The statement, composed as lines of different sizes rather than one paragraph.
 // A run can be set in the serif, carry a hand-drawn mark that draws itself, open a
 // picture before its words, or be filled with a photograph like the name in the hero.
@@ -175,12 +185,16 @@ const recognition: { title: string; rows: Recognition[] }[] = [
                 <h1 class="sr-only">Bryan Hu</h1>
                 <div class="n-hero-shade" data-hero-shade aria-hidden="true"></div>
                 <div class="n-hero-meta" data-hero-meta>
-                    <p>Developer, photographer, pianist.</p>
-                    <p class="n-scroll"><span>Scroll</span><i aria-hidden="true"></i></p>
+                    <p>Developer, photographer, musician.</p>
+                    <a class="n-scroll" href="#work" data-hero-cue><span>Scroll to step inside</span><i aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" /></svg></i></a>
                 </div>
                 <div class="n-hero-intro" data-hero-intro>
                     <p class="n-hero-hello"><span><span>Hi, I’m Bryan.</span></span></p>
                     <p class="n-hero-line"><span><span>I make things on screens</span></span><span><span>and on film.</span></span></p>
+                    <p class="n-hero-more"><span><span>I build apps like Billion and Quillium, publish open-source tools other developers install, shoot photos and video, and play piano and trombone.</span></span></p>
+                    <nav class="n-hero-jump" aria-label="Jump to">
+                        {jumps.map((j, i) => <a href={j.href} style={`--i:${i}`}>{j.label}</a>)}
+                    </nav>
                 </div>
                 <p class="n-hero-caption" data-hero-caption>{heroPhoto.title} <span>{heroPhoto.camera}, {heroPhoto.date}</span></p>
             </div>
@@ -272,7 +286,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
                 </div>
             </section>
 
-            <section class="n-oss" aria-labelledby="oss-title">
+            <section class="n-oss" id="open-source" aria-labelledby="oss-title">
                 <div class="n-wrap">
                     <div class="n-oss-head">
                     <div>
