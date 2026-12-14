@@ -1,0 +1,22 @@
+---
+/** The end of a side, which is the way into the next one. */
+interface Props {
+    title: string;
+    colour: string;
+}
+const { title, colour } = Astro.props;
+---
+
+<button class="s-next" type="button" data-next style={`--next:${colour}`}>
+    <small>Next side</small>
+    <span>{title} <i aria-hidden="true"></i></span>
+</button>
+<footer class="s-foot">
+    <span>Bryan Hu</span>
+    <nav aria-label="Elsewhere">
+        <a href="/">Home</a>
+        <a href="/photography">Photographs</a>
+        <a href="/thelist">The List</a>
+        <a href="/contact">Say hi</a>
+    </nav>
+</footer>

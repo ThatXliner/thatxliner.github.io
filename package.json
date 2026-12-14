@@ -1,5 +1,7 @@
 {
-  "engines": { "node": "^22.23.4 || ^24.22.1 || >=26.12.1" },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || >=26.12.1"
+  },
   "name": "resume",
   "type": "module",
   "version": "0.0.1",
@@ -19,6 +21,7 @@
     "@tailwindcss/vite": "^4.3.3",
     "astro": "7.2.8",
     "astro-icon": "^1.2.0",
+    "gsap": "^3.15.1",
     "tailwindcss": "^4.3.3",
     "three": "^0.185.1",
     "three-gpu-pathtracer": "0.0.24"

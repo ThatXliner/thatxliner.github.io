@@ -1,0 +1,49 @@
+---
+import Heading from "./Heading.astro";
+import PlayablePiano from "@/components/PlayablePiano.astro";
+import { instruments, streaming, getReleases } from "@/data/music";
+
+const releases = await getReleases();
+const year = new Date().getFullYear();
+---
+
+<section class="s-sec">
+    <Heading lead="Two instruments," rest="one habit." />
+    <div class="s-instruments">
+        {instruments.map((inst, i) => (
+            <article class="s-instrument" data-in style={`--d:${i * 100}ms`}>
+                <p class="s-years" data-count={year - inst.since}>{year - inst.since}</p>
+                <p class="s-years-label">years, since {inst.since}</p>
+                <h3 class="s-serif">{inst.name}</h3>
+                <p class="s-role">{inst.role}</p>
+                <ul>{inst.awards.map((a) => <li>{a}</li>)}</ul>
+            </article>
+        ))}
+    </div>
+</section>
+
+{releases.length > 0 && (
+    <section class="s-sec">
+        <Heading lead="Out now," rest="wherever you listen." />
+        <ul class="s-releases">
+            {releases.map((release, i) => (
+                <li data-in style={`--d:${Math.min(i, 5) * 80}ms`}>
+                    <a href={release.url}>
+                        <img src={release.artwork} alt="" loading="lazy" width="600" height="600" />
+                        <span>{release.title}</span>
+                        <small>{release.date.slice(0, 4)}</small>
+                    </a>
+                </li>
+            ))}
+        </ul>
+        <div class="s-pills" data-in>
+            <a class="s-pill" href={streaming.spotify}>Listen on Spotify <span aria-hidden="true">↗</span></a>
+            <a class="s-link" href={streaming.appleMusic}>Apple Music <span aria-hidden="true">↗</span></a>
+        </div>
+    </section>
+)}
+
+<section class="s-sec">
+    <Heading lead="Your turn." rest="Play something." />
+    <div class="s-piano" data-in><PlayablePiano /></div>
+</section>

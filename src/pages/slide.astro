@@ -1,0 +1,251 @@
+---
+import { getImage } from "astro:assets";
+import Layout from "@/layouts/Layout.astro";
+import Developer from "@/components/slide/Developer.astro";
+import Photographer from "@/components/slide/Photographer.astro";
+import Musician from "@/components/slide/Musician.astro";
+import Robotics from "@/components/slide/Robotics.astro";
+import Next from "@/components/slide/Next.astro";
+import "@/styles/slide.css";
+import { photographs } from "@/data/photography";
+import billionBrowse from "@/assets/products/billion-browse.png";
+import billionFeed from "@/assets/products/billion-feed.png";
+import hologram from "@/assets/apps/hologram.png";
+import inkbout from "@/assets/apps/inkbout.png";
+import nerdlens from "@/assets/apps/nerdlens.png";
+import sweepr from "@/assets/apps/sweepr.png";
+import zenkoverse from "@/assets/apps/zenkoverse.png";
+import r7 from "@/assets/slide/r7.webp";
+import lens35 from "@/assets/slide/l35.webp";
+import lens50 from "@/assets/slide/l50.webp";
+import lens70200 from "@/assets/slide/l70.webp";
+import robot from "@/assets/slide/robot.webp";
+import ball from "@/assets/slide/ball.webp";
+import fleeting from "@/assets/slide/fleeting.webp";
+import archaea from "@/assets/slide/archaea.webp";
+
+const web = async (src: ImageMetadata, width: number) => (await getImage({ src, width, format: "webp" })).src;
+const photo = (title: string) => photographs.find((p) => p.title === title)!.image;
+
+/**
+ * How a floating thing is framed: a bare cutout, an app screenshot, a print with a
+ * white border, a single cover, or a record spinning on its own.
+ */
+type Frame = "cutout" | "shot" | "print" | "cover" | "record";
+/** -2 is far and soft, 2 is near and soft, 0 is in focus. Depth also sets parallax and travel. */
+type Depth = -2 | -1 | 0 | 1 | 2;
+interface Floater { src: string; frame: Frame; x: number; y: number; w: number; r: number; z: Depth }
+type Hero =
+    | { kind: "phones"; back: string; front: string }
+    | { kind: "cutout"; src: string; alt: string }
+    | { kind: "sleeve"; src: string; alt: string };
+interface Side {
+    /** The address of the side, as in /slide#photographer. */
+    id: string;
+    name: string;
+    word: string;
+    colour: string;
+    title: string;
+    tag: string;
+    body: string;
+    stat: { big: string; rest: string };
+    hero: Hero;
+    /** Width as a share of the screen's short side, and where its centre sits across. */
+    heroSize: { w: number; x: number };
+    thumb: string;
+    floaters: Floater[];
+}
+
+const sides: Side[] = [
+    {
+        id: "developer",
+        name: "Developer",
+        word: "CODE",
+        colour: "#2a3fd0",
+        title: "I build apps.",
+        tag: "Billion reads Congress so you don’t have to.",
+        body: "It turns new bills into plain language. Before it came about twenty smaller things, a few of which people still use.",
+        stat: { big: "3rd", rest: "Congressional App Challenge, CA-19" },
+        hero: { kind: "phones", back: await web(billionBrowse, 640), front: await web(billionFeed, 640) },
+        heroSize: { w: 44, x: 57 },
+        thumb: await web(billionFeed, 120),
+        floaters: [
+            { src: await web(sweepr, 480), frame: "shot", x: 30, y: 10, w: 20, r: -8, z: -2 },
+            { src: await web(nerdlens, 560), frame: "shot", x: 74, y: 16, w: 24, r: 7, z: -1 },
+            { src: await web(inkbout, 440), frame: "shot", x: 80, y: 64, w: 18, r: -5, z: -2 },
+            { src: await web(hologram, 520), frame: "shot", x: 36, y: 66, w: 22, r: 6, z: 1 },
+            { src: await web(zenkoverse, 560), frame: "shot", x: 68, y: 74, w: 26, r: -9, z: 2 },
+        ],
+    },
+    {
+        id: "photographer",
+        name: "Photographer",
+        word: "LIGHT",
+        colour: "#c9521f",
+        title: "I chase light.",
+        tag: "One R7, and more lenses than I admit to.",
+        body: "Sunsets, games, and people when they forget I’m there. October, a green sky over Communications Hill, won this year.",
+        stat: { big: "Excellence", rest: "Creative Youth Awards 2026" },
+        hero: { kind: "cutout", src: await web(r7, 1300), alt: "My Canon EOS R7" },
+        heroSize: { w: 58, x: 57 },
+        thumb: await web(r7, 120),
+        floaters: [
+            { src: await web(photo("Rosewater"), 420), frame: "print", x: 34, y: 8, w: 19, r: -7, z: -2 },
+            { src: await web(lens35, 480), frame: "cutout", x: 77, y: 12, w: 22, r: 10, z: -1 },
+            { src: await web(photo("October"), 400), frame: "print", x: 82, y: 58, w: 18, r: 6, z: -2 },
+            { src: await web(lens50, 460), frame: "cutout", x: 37, y: 64, w: 20, r: -12, z: 1 },
+            { src: await web(lens70200, 760), frame: "cutout", x: 66, y: 72, w: 34, r: -14, z: 2 },
+            { src: await web(photo("Homeward"), 360), frame: "print", x: 75, y: 36, w: 15, r: 8, z: 1 },
+        ],
+    },
+    {
+        id: "musician",
+        name: "Musician",
+        word: "SOUND",
+        colour: "#5c2b57",
+        title: "I make music.",
+        tag: "Piano since 2017. Trombone since 2018.",
+        body: "Solo piano, plus concert and jazz band. My latest single is A Fleeting Moment in Time.",
+        stat: { big: "Finalist", rest: "US International Music Competition" },
+        hero: { kind: "sleeve", src: await web(fleeting, 900), alt: "Cover of my single A Fleeting Moment in Time" },
+        heroSize: { w: 40, x: 52 },
+        thumb: await web(fleeting, 120),
+        floaters: [
+            { src: await web(archaea, 400), frame: "cover", x: 79, y: 14, w: 17, r: 9, z: -1 },
+            { src: await web(archaea, 300), frame: "record", x: 70, y: 70, w: 22, r: 12, z: 2 },
+            { src: await web(archaea, 340), frame: "cover", x: 38, y: 68, w: 14, r: -6, z: 1 },
+        ],
+    },
+    {
+        id: "robotics",
+        name: "Robotics",
+        word: "3256",
+        colour: "#0d5a54",
+        title: "I build robots.",
+        tag: "With FRC Team 3256, on the code side.",
+        body: "Elevator subsystem, driver simulation, anti-tip logic, and the scouting tools nobody thanks you for.",
+        stat: { big: "Creativity", rest: "Daly Division, Champs 2025" },
+        hero: { kind: "cutout", src: await web(robot, 800), alt: "Hands tightening a screw on a small mecanum-wheel robot" },
+        heroSize: { w: 42, x: 57 },
+        thumb: await web(robot, 120),
+        floaters: [
+            { src: await web(ball, 240), frame: "cutout", x: 34, y: 12, w: 11, r: 0, z: -2 },
+            { src: await web(ball, 280), frame: "cutout", x: 80, y: 18, w: 14, r: 0, z: -1 },
+            { src: await web(ball, 200), frame: "cutout", x: 84, y: 60, w: 9, r: 0, z: -2 },
+            { src: await web(ball, 400), frame: "cutout", x: 70, y: 72, w: 20, r: 0, z: 2 },
+            { src: await web(ball, 260), frame: "cutout", x: 39, y: 70, w: 12, r: 0, z: 1 },
+        ],
+    },
+];
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const details = [Developer, Photographer, Musician, Robotics];
+---
+
+<Layout title="Bryan Hu" description="Four sides of Bryan Hu, one swipe apart: developer, photographer, musician and robotics. Scroll down any of them for the rest.">
+    <div class="slide" data-slide data-look="colour">
+        <header class="s-nav">
+            <a class="s-name" href="/">Bryan Hu</a>
+            <nav aria-label="Elsewhere">
+                <a href="/photography">Photographs</a>
+                <a href="/resume.pdf" download="BryanHu_Resume.pdf">Résumé</a>
+                <a href="/contact">Say hi</a>
+            </nav>
+        </header>
+
+        <main class="s-stage" aria-roledescription="carousel" aria-label="Sides of me">
+            {
+                sides.map((side, i) => {
+                    const Detail = details[i];
+                    const next = sides[(i + 1) % sides.length];
+                    return (
+                        <section
+                            class:list={["s-side", { "is-on": i === 0 }]}
+                            id={side.id}
+                            tabindex="-1"
+                            style={`--bg:${side.colour};--hw:${side.heroSize.w}vmin;--hx:${side.heroSize.x}%`}
+                            aria-roledescription="slide"
+                            aria-label={`${pad(i + 1)} of ${pad(sides.length)}, ${side.name}`}
+                            data-side>
+                            <div class="s-bg" aria-hidden="true"><div class="s-field" /><div class="s-dim" data-dim /></div>
+                            <div class="s-scene" data-scene>
+                                <div class="s-word" aria-hidden="true"><span data-word>{side.word}</span></div>
+                                {[side.floaters.filter((f) => f.z < 0), side.floaters.filter((f) => f.z >= 0)].map((layer, front) => (
+                                    <>
+                                        {front === 1 && (
+                                            <div class="s-hero" data-hero>
+                                                <div class="s-hero-inner" data-hero-inner>
+                                                    {side.hero.kind === "phones" && (
+                                                        <div class="s-phones">
+                                                            <div class="s-phone s-phone-back"><img src={side.hero.back} alt="Billion: recent bills with plain-language titles" loading={i ? "lazy" : "eager"} /></div>
+                                                            <div class="s-phone s-phone-front"><img src={side.hero.front} alt="Billion: a bill summary with perspectives and sources" loading={i ? "lazy" : "eager"} /></div>
+                                                        </div>
+                                                    )}
+                                                    {side.hero.kind === "cutout" && <img src={side.hero.src} alt={side.hero.alt} loading={i ? "lazy" : "eager"} />}
+                                                    {side.hero.kind === "sleeve" && (
+                                                        <div class="s-sleeve">
+                                                            <div class="s-record" data-spin><div class="s-label"><img src={side.hero.src} alt="" loading="lazy" /></div></div>
+                                                            <img class="s-cover" src={side.hero.src} alt={side.hero.alt} loading="lazy" />
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
+                                        <div class="s-layer" aria-hidden="true">
+                                            {layer.map((f) => (
+                                                <div class="s-float" data-float data-z={f.z} data-r={f.r} style={`left:${f.x}%;top:${f.y}%;width:${f.w}vmin`}>
+                                                    <div>
+                                                        {f.frame === "record" ? (
+                                                            <div class="s-record s-record-solo" data-spin><div class="s-label"><img src={f.src} alt="" loading="lazy" /></div></div>
+                                                        ) : (
+                                                            <div class={`s-${f.frame}`}><img src={f.src} alt="" loading={i ? "lazy" : "eager"} /></div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </>
+                                ))}
+                                <div class="s-copy" data-copy>
+                                    <p class="s-kicker s-line"><span>{pad(i + 1)}&nbsp; {side.name}</span></p>
+                                    <h1 class="s-title s-line"><span>{side.title}</span></h1>
+                                    <p class="s-tag s-line"><span>{side.tag}</span></p>
+                                    <p class="s-body s-line"><span>{side.body}</span></p>
+                                    <p class="s-stat s-line"><span><b>{side.stat.big}</b>&nbsp; {side.stat.rest}</span></p>
+                                    <p class="s-cue s-line"><span>Scroll for more <i aria-hidden="true">↓</i></span></p>
+                                </div>
+                            </div>
+                            <div class="s-detail">
+                                <Detail />
+                                <Next title={next.title} colour={next.colour} />
+                            </div>
+                        </section>
+                    );
+                })
+            }
+        </main>
+
+        <div class="s-looks" role="group" aria-label="Look">
+            <button type="button" data-look-choice="colour" aria-pressed="true">Colour</button>
+            <button type="button" data-look-choice="night" aria-pressed="false">Night</button>
+        </div>
+        <div class="s-picker">
+            <button class="s-arrow" type="button" data-step="-1" aria-label="Previous side">←</button>
+            <div class="s-dots">
+                {sides.map((side, i) => (
+                    <button class="s-dot" type="button" data-dot={i} style={`--bg:${side.colour}`} aria-label={side.name} aria-current={i === 0 ? "true" : "false"}>
+                        <img src={side.thumb} alt="" />
+                    </button>
+                ))}
+            </div>
+            <button class="s-arrow" type="button" data-step="1" aria-label="Next side">→</button>
+        </div>
+        <p class="s-count" aria-hidden="true"><b data-counter>01</b> / {pad(sides.length)}</p>
+    </div>
+</Layout>
+
+<script>
+    import { mountSlide } from "@/lib/slide";
+    const root = document.querySelector<HTMLElement>("[data-slide]");
+    if (root) mountSlide(root);
+</script>
