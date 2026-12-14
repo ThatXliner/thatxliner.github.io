@@ -12,6 +12,10 @@ export interface Laptop {
     /** Banking and pitching, inside `root`. */
     tilt: THREE.Group;
     display: THREE.Mesh;
+    /** The lid, turning about the hinge: things stuck on it go here. */
+    lid: THREE.Object3D;
+    /** The middle of the lid's back and the way it faces, in the lid's frame: `right` and `up` as seen from behind. */
+    back: { at: THREE.Vector3; normal: THREE.Vector3; right: THREE.Vector3; up: THREE.Vector3 };
     /** 0 shut, 1 open as modelled. */
     setLid(open: number): void;
     /** A copy fixed open, merged per material so a flock of them stays cheap to draw. */
@@ -97,6 +101,16 @@ export async function loadLaptop(url: string, screen: THREE.Texture, onProgress:
         if (facing.z < 0) facing.negate();
     }
     const lean = Math.atan2(facing.y, facing.z);
+    // The lid's back: cast from behind the display onto the lid.
+    const middle = new THREE.Box3().setFromObject(display).getCenter(new THREE.Vector3());
+    const hit = new THREE.Raycaster(middle.clone().addScaledVector(facing, -0.2), facing).intersectObject(branch, true)[0];
+    if (!hit) throw new Error("Couldn't find the back of the laptop's lid");
+    const back = {
+        at: pivot.worldToLocal(hit.point.clone()),
+        normal: facing.clone().negate(),
+        right: new THREE.Vector3(-1, 0, 0),
+        up: new THREE.Vector3(0, facing.z, -facing.y).normalize(),
+    };
     const shut = Math.PI / 2 + lean;
 
     display.material = new THREE.MeshBasicMaterial({ map: screen, toneMapped: false });
@@ -132,6 +146,8 @@ export async function loadLaptop(url: string, screen: THREE.Texture, onProgress:
         root,
         tilt,
         display,
+        lid: pivot,
+        back,
         setLid(open) {
             pivot.rotation.x = shut * (1 - open);
             // The real hinge rides up onto the deck as it closes, so the shut lid lies on the keyboard, not in it.

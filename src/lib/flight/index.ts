@@ -3,6 +3,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { loadLaptop } from "./laptop";
 import { createScreen } from "./screen";
 import { createSound } from "./sound";
+import { createStickers } from "./stickers";
 import { approach, clamp01, easeOut, inOut, lerp, smooth, span, type ChapterId } from "./timeline";
 import type { ScreenHint, Shot, WorldContext, WorldFrame, WorldInstance, WorldSound } from "./worlds/contract";
 import { VARIANTS, type Stop, type VariantId } from "./worlds/registry";
@@ -260,6 +261,7 @@ export async function initFlight(root: HTMLElement) {
     laptop.root.add(glow);
     // The laptop draws in its own layer, so a halftoned world can be printed without it and the laptop laid on top, real.
     const LAPTOP_LAYER = 1;
+    const stickers = createStickers(laptop, stops.flatMap((s) => (s.lid?.sticker ? [s.lid.sticker] : [])));
     laptop.root.traverse((o) => o.layers.set(LAPTOP_LAYER));
 
     const sound = createSound();
@@ -481,6 +483,7 @@ export async function initFlight(root: HTMLElement) {
     const lastAt = new THREE.Vector3();
     const restOffset = new THREE.Vector3();
     const rideOffset = new THREE.Vector3();
+    const lidMiddle = new THREE.Vector3();
     /** How many worlds, from the first, are built and prepared. */
     let ready = 1;
     /** When the flight last moved under the visitor's scroll. */
@@ -551,6 +554,14 @@ export async function initFlight(root: HTMLElement) {
         aim(here.fwd, pitch, bank);
         laptop.setLid(open);
         glow.intensity = open * 0.6;
+        // Each place leaves its sticker on the lid, and the camera swings round to watch it land.
+        for (const [j, stop] of stops.entries()) {
+            if (!stop.lid?.sticker) continue;
+            const k = j < index ? 1 : j > index ? 0 : span(u, stop.lid.at - 0.02, stop.lid.at + 0.035);
+            if (stickers.set(stop.lid.sticker, k) && !still) loud.tick();
+        }
+        const beat = p < INTRO ? undefined : stops[index].lid?.at;
+        const lidView = beat === undefined ? 0 : smooth(span(u, beat - 0.13, beat - 0.04)) * (1 - smooth(span(u, beat + 0.07, beat + 0.15)));
 
         Object.assign(frame, { c, t, dt, still, speed, sound: loud });
         motorLevel *= Math.exp(-6 * dt);
@@ -575,6 +586,20 @@ export async function initFlight(root: HTMLElement) {
             camera.fov = lerp(38 + (narrow > 1 ? 14 : 0), camera.fov, chase);
             camera.updateProjectionMatrix();
             camera.lookAt(ahead);
+        }
+        if (lidView > 0) {
+            // Round the laptop on the side the camera already rides, to a three-quarter view of the lid's back.
+            laptop.root.updateMatrixWorld(true);
+            stickers.middle(lidMiddle);
+            rideOffset.subVectors(camera.position, here.at);
+            right.crossVectors(here.fwd, UP);
+            rideOffset.applyAxisAngle(UP, Math.PI * 0.8 * lidView * (rideOffset.dot(right) > 0 ? 1 : -1));
+            rideOffset.setLength(lerp(rideOffset.length(), 0.85, lidView));
+            rideOffset.y = lerp(rideOffset.y, 0.24, lidView);
+            camera.position.copy(here.at).add(rideOffset);
+            camera.fov = lerp(camera.fov, 42, lidView);
+            camera.updateProjectionMatrix();
+            camera.lookAt(ahead.copy(lookAt).lerp(lidMiddle, lidView));
         }
         if (dive > 0) {
             // Square on to the display, stopping where it covers the frame.
@@ -619,7 +644,7 @@ export async function initFlight(root: HTMLElement) {
         const cards = stops[index].cards;
         for (const card of cardEls) {
             const which = card.dataset.card;
-            const on = which === "intro" ? p < 0.022 : lift > 0.9 && dive < 0.12 && cover < 0.05 && reveal === 0 && cards.some((k) => k.chapter === which && c >= k.from && c < k.to);
+            const on = which === "intro" ? p < 0.022 : lift > 0.9 && dive < 0.12 && cover < 0.05 && lidView < 0.2 && reveal === 0 && cards.some((k) => k.chapter === which && c >= k.from && c < k.to);
             card.toggleAttribute("data-on", on);
         }
         const current = p < INTRO ? null : reveal > 0.5 ? "end" : (cards.find((k) => c >= k.from && c < k.to)?.chapter ?? cards[0].chapter);
@@ -663,7 +688,8 @@ export async function initFlight(root: HTMLElement) {
             aim(warmPose.fwd, 0, 0);
             shoot(world.shot(0), warmPose, 0, camera, 1);
         }
-        // Hidden things too (a flock that hasn't arrived yet), or they upload the moment they appear.
+        // Hidden things too (a flock that hasn't arrived yet, the stickers), or they upload the moment they appear.
+        world.scene.add(laptop.root);
         const culled: THREE.Object3D[] = [];
         const hidden: THREE.Object3D[] = [];
         const offMaterials: THREE.Material[] = [];

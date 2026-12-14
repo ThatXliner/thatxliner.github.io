@@ -1,4 +1,5 @@
 import type { ChapterId } from "../timeline";
+import type { StickerId } from "../stickers";
 import type { WorldModule } from "./contract";
 import * as billion from "./billion";
 import * as club from "./club";
@@ -20,6 +21,11 @@ export interface Stop {
      * and end (`out`), so it visibly climbs into the cloud or drops out of it.
      */
     rise?: { in?: number; out?: number };
+    /**
+     * Where on its 0..1 path the camera swings round to the lid's back, and the sticker this place
+     * leaves there. Each one stays for the rest of the flight.
+     */
+    lid?: { at: number; sticker?: StickerId };
 }
 
 const only = (chapter: ChapterId) => [{ chapter, from: 0.04, to: 1 }];
@@ -27,10 +33,10 @@ const only = (chapter: ChapterId) => [{ chapter, from: 0.04, to: 1 }];
 export const VARIANTS = {
     /** One flight with no cuts: each place hands over to the next through cloud. */
     one: [
-        { module: school.literal, cards: only("school"), rise: { out: 22 } },
-        { module: club.literal, cards: only("club"), rise: { in: -7, out: -10 } },
-        { module: robot.literal, cards: only("robot"), rise: { in: 7 } },
-        { module: home.literal, cards: only("home") },
+        { module: school.literal, cards: only("school"), rise: { out: 22 }, lid: { at: 0.58, sticker: "vc-assist" } },
+        { module: club.literal, cards: only("club"), rise: { in: -7, out: -10 }, lid: { at: 0.58, sticker: "dev-club" } },
+        { module: robot.literal, cards: only("robot"), rise: { in: 7 }, lid: { at: 0.58, sticker: "frc" } },
+        { module: home.literal, cards: only("home"), lid: { at: 0.3 } },
     ],
     /** Real places, one per stop. */
     literal: [
