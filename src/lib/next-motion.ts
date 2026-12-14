@@ -389,15 +389,19 @@ function demos() {
 /**
  * Numbers roll into place the first time they come into view, like an odometer: each digit
  * is a strip of 0–9 that spins to its value, the ones column furthest, the left-hand digits
- * landing first. Separators stay still. The number itself stays readable to screen readers.
+ * landing first. Separators and suffixes stay still.
  */
 function counters() {
     const SPINS = 2;
     const roll = (el: HTMLElement) => {
-        const text = Number(el.dataset.count).toLocaleString("en-US");
+        // data-count is the number as written ("221K"); screen readers get the exact count.
+        const text = el.dataset.count!;
         const digits = [...text].filter((c) => /\d/.test(c)).length;
-        el.setAttribute("aria-label", text);
         el.textContent = "";
+        const said = document.createElement("span");
+        said.className = "sr-only";
+        said.textContent = el.dataset.exact ?? text;
+        el.append(said);
         let place = digits;
         for (const c of text) {
             if (!/\d/.test(c)) {

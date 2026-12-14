@@ -14,6 +14,7 @@ import quillium from "../assets/products/quillium-revision.png";
 import { photographs } from "../data/photography";
 import { showcase } from "../data/showcase";
 import { highlight } from "../lib/highlight";
+import { headline } from "../lib/format";
 import { getAllRepositories, getForkedRepositories, getGitHubStats } from "../lib/github";
 import { getTotalDownloads } from "../lib/pypi";
 import { instruments, streaming, getReleases } from "../data/music";
@@ -299,7 +300,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
                             totals.map((stat, i) => (
                                 <div data-in style={`--d:${i * 70}ms`}>
                                     <dt>{stat.label}</dt>
-                                    <dd data-count={stat.value}>{stat.value.toLocaleString("en-US")}</dd>
+                                    <dd data-count={headline(stat.value)} data-exact={stat.value.toLocaleString("en-US")}>{headline(stat.value)}</dd>
                                 </div>
                             ))
                         }
@@ -314,7 +315,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
                                     <p class="n-oss-index">{String(i + 1).padStart(2, "0")}</p>
                                     {project.value !== undefined && (
                                         <p class="n-oss-metric">
-                                            <span data-count={project.value}>{project.value.toLocaleString("en-US")}</span>
+                                            <span data-count={headline(project.value)} data-exact={project.value.toLocaleString("en-US")}>{headline(project.value)}</span>
                                             <small>{project.metric === "stars" ? "stars on GitHub" : "downloads, all time"}</small>
                                         </p>
                                     )}
