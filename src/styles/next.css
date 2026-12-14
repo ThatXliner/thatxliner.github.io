@@ -1266,6 +1266,17 @@ a.n-row:hover .n-row-meta b {
     line-height: 1.7;
     color: #c9c9ce;
 }
+/* The trombone reads the main site's tokens; here they are set for the dark page. */
+.n-trombone {
+    --color-hairline: #ffffff1a;
+    --color-hairline-strong: #ffffff33;
+    --color-surface: #111114;
+    --color-accent: #ffb28a;
+    --color-fg: #f5f5f7;
+    --color-fg-muted: var(--mute);
+    margin-top: clamp(28px, 4svh, 44px);
+    max-width: 34rem;
+}
 .n-stream {
     margin: 48px 0 clamp(80px, 14svh, 160px);
 }

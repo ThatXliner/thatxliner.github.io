@@ -4,6 +4,7 @@ import type { ImageMetadata } from "astro";
 import Layout from "../layouts/Layout.astro";
 import Footer from "../components/Footer.astro";
 import PlayablePiano from "../components/PlayablePiano.astro";
+import PlayableTrombone from "../components/PlayableTrombone.astro";
 import RepositoryMarquee from "../components/RepositoryMarquee.astro";
 import PhoneFrame from "../components/ui/PhoneFrame.astro";
 import WindowFrame from "../components/ui/WindowFrame.astro";
@@ -421,6 +422,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
                                 <h3>{inst.name}</h3>
                                 <p class="n-role">{inst.role}</p>
                                 <ul>{inst.awards.map((a) => <li>{a}</li>)}</ul>
+                                {inst.name === "Trombone" && <div class="n-trombone"><PlayableTrombone /></div>}
                             </article>
                         ))
                     }
