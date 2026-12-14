@@ -1578,13 +1578,20 @@ a.n-stop-team:hover {
     font-size: 14px;
     color: var(--mute);
 }
-/* The brand colours are tuned for a light page; on black every icon is the ink, and the chosen one lights. */
+/* At rest every icon is the ink. Hovered or chosen, it takes its brand colour, lifted
+   to one lightness and a little more saturation, because the colours are tuned for a light
+   page, and tints its tile. */
 .n-skills .skill-grid button {
+    --lit: color-mix(in oklch, var(--skill-color) 78%, #fff);
+    --lit: oklch(from var(--skill-color) 0.76 calc(c * 1.35) h);
     color: #d8d8dd;
+    transition: color 0.25s ease, border-color 0.25s ease, background-color 0.25s ease, transform 0.55s var(--spring-lively);
 }
 .n-skills .skill-grid button:hover,
 .n-skills .skill-grid button[aria-expanded="true"] {
-    color: #fff;
+    color: var(--lit);
+    border-color: color-mix(in oklab, var(--lit) 45%, transparent);
+    background: color-mix(in oklab, var(--skill-color) 20%, #111114);
 }
 .n-skills .skill-detail h4 {
     color: #f5f5f7;
