@@ -1,0 +1,105 @@
+---
+import { Image } from "astro:assets";
+import Heading from "./Heading.astro";
+import billionBrowse from "@/assets/products/billion-browse.png";
+import billionFeed from "@/assets/products/billion-feed.png";
+import quillium from "@/assets/products/quillium-revision.png";
+import { shipped } from "@/data/apps";
+import { showcase } from "@/data/showcase";
+import { getAllRepositories, getForkedRepositories, getGitHubStats } from "@/lib/github";
+import { getMonthlyDownloads } from "@/lib/pypi";
+
+const [repositories, forks, gh, downloads] = await Promise.all([
+    getAllRepositories(),
+    getForkedRepositories(),
+    getGitHubStats(),
+    getMonthlyDownloads(showcase.flatMap((p) => (p.pypi ? [p.pypi] : []))),
+]);
+const starsOf = (name: string) => repositories.find((r) => r.name === name)?.starCount;
+const projects = showcase.map((p) => ({ ...p, value: p.metric === "stars" ? starsOf(p.repo) : downloads[p.pypi!] }));
+const monthly = Object.values(downloads).reduce((a, b) => a + b, 0);
+const totals = [
+    { value: repositories.reduce((sum, r) => sum + r.starCount, 0), label: "Stars across my repositories" },
+    ...(monthly ? [{ value: monthly, label: "PyPI downloads last month" }] : []),
+    { value: gh.totalContributions, label: "Contributions this year" },
+    { value: forks.length, label: "Other people’s projects I’ve patched" },
+];
+const withShots = shipped.filter((app) => app.image);
+---
+
+<section class="s-sec">
+    <Heading lead="Two products," rest="both in use." />
+    <div class="s-pair">
+        <div class="s-stand" data-in="clip">
+            <div class="s-phone" data-scrub="-0.3"><Image src={billionBrowse} alt="Billion: recent bills with plain-language titles" widths={[360, 640]} sizes="22vw" /></div>
+            <div class="s-phone" data-scrub="0.3"><Image src={billionFeed} alt="Billion: a bill summary with perspectives and sources" widths={[360, 640]} sizes="22vw" /></div>
+        </div>
+        <div data-in>
+            <h3><small>01</small>Billion</h3>
+            <p>Bills, executive orders, and court rulings, written so you can follow them. It started as my Congressional App Challenge entry and outgrew it.</p>
+            <div class="s-pills">
+                <a class="s-pill" href="/products/billion">Explore Billion <span aria-hidden="true">→</span></a>
+                <a class="s-link" href="https://www.billion-news.app/">billion-news.app <span aria-hidden="true">↗</span></a>
+            </div>
+        </div>
+    </div>
+    <div class="s-pair is-flip">
+        <div class="s-window" data-in="clip"><Image src={quillium} alt="Quillium editor with alternative drafts and comments" widths={[700, 1200]} sizes="(max-width: 760px) 90vw, 50vw" /></div>
+        <div data-in>
+            <h3><small>02</small>Quillium</h3>
+            <p>Version control for prose. Write a sentence three ways and decide later. Quillium keeps every version inside the document.</p>
+            <div class="s-pills">
+                <a class="s-pill" href="/products/quillium">Explore Quillium <span aria-hidden="true">→</span></a>
+                <a class="s-link" href="https://quillium.bryanhu.com/">quillium.bryanhu.com <span aria-hidden="true">↗</span></a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="s-sec">
+    <Heading lead="Open source," rest="by the numbers." />
+    <p class="s-lede" data-in>Alongside the apps, I publish the tools I wish already existed. A few of them got away from me.</p>
+    <dl class="s-stats">
+        {totals.map((stat, i) => (
+            <div data-in style={`--d:${i * 80}ms`}>
+                <dt>{stat.label}</dt>
+                <dd data-count={stat.value}>{stat.value.toLocaleString("en-US")}</dd>
+            </div>
+        ))}
+    </dl>
+    <div class="s-rows">
+        {projects.map((p, i) => (
+            <a class="s-row" href={p.url} data-in style={`--d:${i * 70}ms`}>
+                <span>{String(i + 1).padStart(2, "0")}</span>
+                <div>
+                    <h3>{p.name}</h3>
+                    <p>{p.blurb}</p>
+                </div>
+                {p.value !== undefined && (
+                    <span class="s-row-end"><b data-count={p.value}>{p.value.toLocaleString("en-US")}</b>{p.metric === "stars" ? "stars" : "downloads a month"}</span>
+                )}
+            </a>
+        ))}
+    </div>
+</section>
+
+<section class="s-sec">
+    <Heading lead={`${shipped.length} things,`} rest="shipped." />
+    <p class="s-lede" data-in>Apps, games, and the odd tool, each with a public build or public source.</p>
+    <div class="s-strip-wrap">
+        <ul class="s-strip" data-scrub-x="-0.7" role="list">
+            {withShots.map((app) => (
+                <li class="s-app">
+                    <a href={app.url ?? app.repo}>
+                        <div class="s-shot"><Image src={app.image!} alt="" widths={[360, 720]} sizes="360px" loading="lazy" /></div>
+                        <h3>{app.name}</h3>
+                        <p>{app.tagline}</p>
+                    </a>
+                </li>
+            ))}
+        </ul>
+    </div>
+    <div class="s-pills" data-in>
+        <a class="s-pill" href="/thelist">See all of it on The List <span aria-hidden="true">→</span></a>
+    </div>
+</section>

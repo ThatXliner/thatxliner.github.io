@@ -1,0 +1,10 @@
+---
+/** A two-tone headline whose halves rise into place, one after the other. */
+interface Props {
+    lead: string;
+    rest: string;
+}
+const { lead, rest } = Astro.props;
+---
+
+<h2 class="s-h" data-in="lines"><span><span>{lead}</span></span> <span class="mute"><span>{rest}</span></span></h2>

@@ -1,0 +1,69 @@
+---
+import { Image } from "astro:assets";
+import Heading from "./Heading.astro";
+import { photographs } from "@/data/photography";
+import { bodies, lenses } from "@/lib/gear/catalog";
+
+const award = photographs.find((p) => p.award)!;
+const featured = photographs.filter((p) => p.featured && p !== award);
+// Dealt into three columns, so each column can drift at its own pace.
+const columns = [0, 1, 2].map((c) => featured.filter((_, i) => i % 3 === c));
+const drift = ["-0.35", "0.25", "-0.6"];
+
+const framesBy = (name: string) => photographs.filter((p) => p.camera === `Canon ${name}`).length;
+const lensName = (l: (typeof lenses)[number]) => (l.detail.startsWith("f/") ? `${l.name} ${l.detail}` : `${l.name} ${l.aperture} ${l.detail}`);
+const kit = [
+    { group: "Bodies", rows: bodies.filter((b) => b.kit === "owned").map((b) => ({ name: `Canon ${b.name}`, kind: `${b.type} · ${b.sensor}`, frames: framesBy(b.name) })) },
+    { group: "Lenses", rows: lenses.filter((l) => l.kit === "owned").map((l) => ({ name: lensName(l), kind: l.range.includes("–") ? "Zoom" : "Prime", frames: 0 })) },
+    { group: "On set", rows: bodies.filter((b) => b.kit === "available").map((b) => ({ name: `Canon ${b.name}`, kind: `${b.type} · ${b.sensor}`, frames: 0 })) },
+];
+---
+
+<section class="s-sec">
+    <Heading lead="One of them" rest="won something." />
+    <figure class="s-feature">
+        <div data-in="clip"><Image src={award.image} alt={award.alt} widths={[800, 1400, 2000]} sizes="(max-width: 1240px) 90vw, 1180px" loading="lazy" /></div>
+        <figcaption class="s-caption" data-in>
+            <span><b class="s-serif" style="font-size:1.6em">{award.title}</b>&nbsp; {award.camera.replace("Canon ", "")}, {award.date}</span>
+            <span>{award.award}</span>
+        </figcaption>
+    </figure>
+</section>
+
+<section class="s-sec">
+    <Heading lead="Look" rest="closer." />
+    <div class="s-gallery">
+        {columns.map((column, c) => (
+            <div data-scrub={drift[c]}>
+                {column.map((photo) => (
+                    <figure data-in>
+                        <a href="/photography"><Image src={photo.image} alt={photo.alt} widths={[400, 700]} sizes="(max-width: 760px) 45vw, 30vw" loading="lazy" /></a>
+                        <figcaption><span>{photo.title}</span><span>{photo.date}</span></figcaption>
+                    </figure>
+                ))}
+            </div>
+        ))}
+    </div>
+    <div class="s-pills" data-in>
+        <a class="s-pill" href="/photography">See all {photographs.length} photographs <span aria-hidden="true">→</span></a>
+    </div>
+</section>
+
+<section class="s-sec">
+    <Heading lead="In" rest="the bag." />
+    <p class="s-lede" data-in>I photograph, operate cameras, and switch live productions. Then comes the editing, color grading, and sound.</p>
+    <table class="s-kit">
+        {kit.map(({ group, rows }) => (
+            <tbody data-in>
+                <tr class="s-kit-group"><th colspan="3" scope="rowgroup">{group}</th></tr>
+                {rows.map((row) => (
+                    <tr>
+                        <th scope="row">{row.name}</th>
+                        <td>{row.kind}</td>
+                        <td>{row.frames > 0 && <a class="s-link" href="/photography">{row.frames} photos</a>}</td>
+                    </tr>
+                ))}
+            </tbody>
+        ))}
+    </table>
+</section>
