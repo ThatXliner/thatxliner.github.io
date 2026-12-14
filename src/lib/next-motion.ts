@@ -148,6 +148,7 @@ function heroScene(section: HTMLElement): Scene {
         if (settling) requestAnimationFrame(update);
 
         meta.style.opacity = String(1 - seg(p, 0, 0.08));
+        meta.style.visibility = p >= 0.08 ? "hidden" : "";
         const t = seg(p, 0.62, 0.82);
         intro.style.setProperty("--t", String(easeOut(t)));
         intro.classList.toggle("on", t > 0);
@@ -172,6 +173,13 @@ function heroScene(section: HTMLElement): Scene {
         update();
     });
     if (!animate) section.classList.add("is-still");
+    // The cue falls through the name for you, stopping where the hello has fully risen.
+    section.querySelector<HTMLAnchorElement>("[data-hero-cue]")?.addEventListener("click", (e) => {
+        if (!animate) return;
+        e.preventDefault();
+        const top = section.getBoundingClientRect().top + scrollY;
+        scrollTo({ top: top + (section.offsetHeight - innerHeight) * 0.84, behavior: "smooth" });
+    });
     return { el: section, update };
 }
 
