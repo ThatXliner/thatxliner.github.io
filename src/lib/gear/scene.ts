@@ -8,6 +8,7 @@ export async function createStudio(
   root: HTMLElement,
   initialBody: Body,
   initialLens: Lens,
+  { breathingRoom = 0.96 } = {},
 ) {
   const host = root.querySelector<HTMLElement>(".model-canvas")!;
   const setupIds = (body: Body, lens: Lens) => [
@@ -187,7 +188,7 @@ export async function createStudio(
     controls.target.copy(center);
     camera.position
       .copy(center)
-      .addScaledVector(defaultDirection, distance * 0.96);
+      .addScaledVector(defaultDirection, distance * breathingRoom);
     controls.update();
   };
   let selectionVersion = 0;
