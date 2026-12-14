@@ -7,20 +7,20 @@ import quillium from "@/assets/products/quillium-revision.png";
 import { shipped } from "@/data/apps";
 import { showcase } from "@/data/showcase";
 import { getAllRepositories, getForkedRepositories, getGitHubStats } from "@/lib/github";
-import { getMonthlyDownloads } from "@/lib/pypi";
+import { getTotalDownloads } from "@/lib/pypi";
 
 const [repositories, forks, gh, downloads] = await Promise.all([
     getAllRepositories(),
     getForkedRepositories(),
     getGitHubStats(),
-    getMonthlyDownloads(showcase.flatMap((p) => (p.pypi ? [p.pypi] : []))),
+    getTotalDownloads(showcase.flatMap((p) => (p.pypi ? [p.pypi] : []))),
 ]);
 const starsOf = (name: string) => repositories.find((r) => r.name === name)?.starCount;
 const projects = showcase.map((p) => ({ ...p, value: p.metric === "stars" ? starsOf(p.repo) : downloads[p.pypi!] }));
-const monthly = Object.values(downloads).reduce((a, b) => a + b, 0);
+const total = Object.values(downloads).reduce((a, b) => a + b, 0);
 const totals = [
     { value: repositories.reduce((sum, r) => sum + r.starCount, 0), label: "Stars across my repositories" },
-    ...(monthly ? [{ value: monthly, label: "PyPI downloads last month" }] : []),
+    ...(total ? [{ value: total, label: "PyPI downloads, all time" }] : []),
     { value: gh.totalContributions, label: "Contributions this year" },
     { value: forks.length, label: "Other people’s projects I’ve patched" },
 ];
@@ -76,7 +76,7 @@ const withShots = shipped.filter((app) => app.image);
                     <p>{p.blurb}</p>
                 </div>
                 {p.value !== undefined && (
-                    <span class="s-row-end"><b data-count={p.value}>{p.value.toLocaleString("en-US")}</b>{p.metric === "stars" ? "stars" : "downloads a month"}</span>
+                    <span class="s-row-end"><b data-count={p.value}>{p.value.toLocaleString("en-US")}</b>{p.metric === "stars" ? "stars" : "downloads"}</span>
                 )}
             </a>
         ))}
