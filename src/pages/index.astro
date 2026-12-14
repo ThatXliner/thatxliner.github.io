@@ -51,20 +51,23 @@ const framesBy = (name: string) => photographs.filter((p) => p.camera === `Canon
 const lensName = (l: (typeof lenses)[number]) => (l.detail.startsWith("f/") ? `${l.name} ${l.detail}` : `${l.name} ${l.aperture} ${l.detail}`);
 const kit = [
     {
-        group: "Bodies",
-        rows: bodies.filter((b) => b.kit === "owned").map((b) => ({ name: `Canon ${b.name}`, kind: b.type, spec: b.sensor, frames: framesBy(b.name) })),
+        kind: "body",
+        label: "Body",
+        items: bodies.map((b) => ({ id: b.id, name: b.name, spec: b.kit === "available" ? `On set · ${b.sensor.split(" · ")[0]}` : b.sensor, frames: framesBy(b.name) })),
     },
     {
-        group: "Lenses",
-        rows: lenses
+        kind: "lens",
+        label: "Lens",
+        items: lenses
             .filter((l) => l.kit === "owned")
-            .map((l) => ({ name: lensName(l), kind: l.range.includes("–") ? "Zoom" : "Prime", spec: l.range, frames: 0 })),
+            .map((l) => ({
+                id: l.id,
+                name: l.range,
+                spec: [l.detail.startsWith("f/") ? l.detail.split(" ")[0] : l.aperture, l.name.startsWith("Tamron") ? "Tamron" : l.range.includes("–") ? "Zoom" : "Prime"].join(" · "),
+                frames: 0,
+            })),
     },
-    {
-        group: "On set",
-        rows: bodies.filter((b) => b.kit === "available").map((b) => ({ name: `Canon ${b.name}`, kind: b.type, spec: b.sensor, frames: 0 })),
-    },
-];
+] as const;
 
 // Where the hero's buttons go, in page order.
 const jumps = [
@@ -353,21 +356,34 @@ const recognition: { title: string; rows: Recognition[] }[] = [
                 <div class="n-gear-head">
                     <h2 class="n-h2" id="gear-title" data-in><span>In</span> <span class="mute">the bag.</span></h2>
                     <p data-in style="--d:80ms">I photograph, operate cameras, and switch live productions. Then comes the editing, color grading, and sound.</p>
+                    <div class="n-stage" data-gear-stage data-in style="--d:160ms">
+                        <div class="model-canvas" tabindex="0" role="img" aria-label="3D model of EOS R7 with EF 28–135mm. Drag to rotate, arrow keys to orbit, plus or minus to zoom, Home to reset.">
+                            <img class="n-stage-poster" src="/models/gear/previews/setup.png" alt="" width="984" height="630" loading="lazy" decoding="async" />
+                        </div>
+                        <button class="n-stage-start" data-start-3d hidden>Explore in 3D</button>
+                        <p class="viewer-status" role="status" hidden></p>
+                        <span class="n-stage-hint" aria-hidden="true">Drag to turn</span>
+                    </div>
+                    <p class="n-stage-cap" data-in style="--d:200ms"><span data-setup-name>EOS R7<span> + EF 28–135mm</span></span><a class="n-stage-photos" href="/photography" data-setup-photos>37 photos →</a></p>
                 </div>
-                <table class="n-kit">
-                    {kit.map(({ group, rows }) => (
-                        <tbody data-in>
-                            <tr class="n-kit-group"><th colspan="3" scope="rowgroup">{group}</th></tr>
-                            {rows.map((row) => (
-                                <tr>
-                                    <th scope="row">{row.name}</th>
-                                    <td>{row.kind} <span>· {row.spec}</span></td>
-                                    <td>{row.frames > 0 && <a href="/photography">{row.frames} photos →</a>}</td>
-                                </tr>
-                            ))}
-                        </tbody>
+                <div class="n-picker" data-gear-kit>
+                    {kit.map(({ kind, label, items }) => (
+                        <fieldset class="n-pick" data-in>
+                            <legend>{label}</legend>
+                            <div class={`n-pick-grid n-pick-${kind}`}>
+                                {items.map((item) => (
+                                    <div class="n-card">
+                                        <button type="button" aria-pressed="false" aria-label={kind === "lens" ? lensName(lenses.find((l) => l.id === item.id)!) : `Canon ${item.name}`} data-frames={item.frames || undefined} {...{ [`data-${kind}`]: item.id }}>
+                                            <img src={`/models/gear/previews/${item.id}.png`} alt="" width="480" height="330" loading="lazy" decoding="async" />
+                                            <span class="n-card-name">{item.name}</span>
+                                            <span class="n-card-spec">{item.spec}</span>
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        </fieldset>
                     ))}
-                </table>
+                </div>
             </div>
         </section>
 
@@ -543,5 +559,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
 
 <script>
     import { initNext } from "../lib/next-motion";
+    import { initGear } from "../lib/next-gear";
     initNext();
+    initGear(document.querySelector<HTMLElement>("[data-gear-stage]")!, document.querySelector<HTMLElement>("[data-gear-kit]")!);
 </script>

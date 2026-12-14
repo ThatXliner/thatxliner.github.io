@@ -1849,81 +1849,263 @@ a.n-ledger-row:hover b {
     line-height: 1.5;
     color: var(--mute);
 }
-.n-kit {
+/* The studio under the heading. The kit's rows choose what sits in it. */
+.n-stage {
+    position: relative;
+    margin-top: clamp(32px, 5svh, 56px);
+    aspect-ratio: 4 / 3;
+    background: radial-gradient(ellipse 60% 45% at 50% 62%, #ffb28a0f, transparent 70%);
+}
+.n-stage .model-canvas {
+    position: absolute;
+    inset: 0;
+    cursor: grab;
+    touch-action: pan-y;
+    mask-image: radial-gradient(ellipse 72% 70% at 50% 50%, #000 62%, transparent 100%), linear-gradient(#000 72%, transparent);
+    mask-composite: intersect;
+}
+.n-stage .model-canvas:active {
+    cursor: grabbing;
+}
+.n-stage .model-canvas:focus-visible {
+    outline: 1px solid #ffffff40;
+    outline-offset: 4px;
+    border-radius: 18px;
+}
+.n-stage canvas {
+    display: block;
     width: 100%;
-    border-collapse: collapse;
-    font-size: clamp(15px, 1.15vw, 17px);
-    letter-spacing: -0.01em;
+    height: 100%;
+    touch-action: pan-y !important;
 }
-.n-kit tbody + tbody .n-kit-group th {
-    padding-top: clamp(36px, 6svh, 56px);
+.n-stage-poster {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transition: opacity 0.3s;
 }
-.n-kit .n-kit-group th {
-    padding-bottom: 14px;
+.n-stage[data-loading] .n-stage-poster {
+    opacity: 0.4;
+}
+.n-stage-start {
+    position: absolute;
+    left: 50%;
+    bottom: 3.2rem;
+    transform: translateX(-50%);
+    padding: 10px 16px;
+    border: 1px solid #ffffff2e;
+    border-radius: 999px;
+    font: inherit;
     font-size: 14px;
-    font-weight: 500;
-    text-align: left;
+    color: #f5f5f7;
+    background: #0a0a0ccc;
+    backdrop-filter: blur(8px);
+    cursor: pointer;
+}
+.n-stage-start[hidden],
+.n-stage .viewer-status[hidden] {
+    display: none;
+}
+.n-stage-start:disabled {
+    cursor: wait;
     color: var(--mute);
-    border-bottom: 1px solid #ffffff1c;
 }
-.n-kit tr:not(.n-kit-group) > * {
-    padding: 16px 0;
-    border-bottom: 1px solid #ffffff12;
-    vertical-align: baseline;
+.n-stage .viewer-status {
+    position: absolute;
+    inset: 45% 10% auto;
+    text-align: center;
+    font-size: 13px;
+    color: var(--mute);
+    pointer-events: none;
 }
-.n-kit th[scope="row"] {
-    padding-right: 24px;
+.n-gear-head .n-stage-cap {
+    display: flex;
+    max-width: none;
+    line-height: 1.4;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    margin-top: 4px;
+    padding-top: 16px;
+    border-top: 1px solid #ffffff14;
+    font-size: 15px;
     font-weight: 500;
-    text-align: left;
+    letter-spacing: -0.01em;
     color: #f5f5f7;
 }
-.n-kit td {
-    color: #c9c9ce;
+.n-gear-head .n-stage-cap [data-setup-name] span {
+    font-weight: 400;
+    color: var(--mute);
+}
+.n-stage:not([data-live]) .n-stage-hint {
+    display: none;
+}
+.n-stage:not([data-live]) .model-canvas {
+    cursor: default;
+}
+.n-stage-hint {
+    position: absolute;
+    top: 4px;
+    right: 0;
+    font-size: 13px;
+    color: var(--mute);
+    pointer-events: none;
+}
+.n-stage-hint::before {
+    content: "↻";
+    margin-right: 6px;
+}
+.n-stage-photos {
+    flex: none;
+    padding: 5px 12px;
+    border: 1px solid #ffffff2e;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 400;
+    color: #f5f5f7;
+    text-decoration: none;
+    transition: border-color 0.3s, color 0.3s;
+}
+.n-stage-photos:hover {
+    border-color: #ffb28a;
+    color: #ffb28a;
+}
+.n-stage-photos[hidden] {
+    display: none;
+}
+/* The kit as a picker: a card per body and lens, the chosen pair ringed. */
+.n-picker {
+    display: grid;
+    gap: clamp(28px, 5svh, 48px);
+}
+.n-pick {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.n-pick legend {
+    margin-bottom: 14px;
+    padding: 0;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--mute);
+}
+.n-pick-grid {
+    display: grid;
+    gap: 10px;
+}
+.n-pick-body {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.n-pick-lens {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.n-card button {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    padding: 10px 14px 14px;
+    border: 1px solid #ffffff24;
+    border-radius: 18px;
+    font: inherit;
+    text-align: left;
+    color: #f5f5f7;
+    background: #ffffff08;
+    cursor: pointer;
+    transition:
+        border-color 0.18s,
+        box-shadow 0.18s,
+        background 0.18s,
+        transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.n-card button:hover {
+    border-color: #ffffff40;
+    background: #ffffff0d;
+}
+.n-card button:active {
+    transform: scale(0.98);
+}
+.n-card button:focus-visible {
+    outline: 2px solid #ffffffb3;
+    outline-offset: 3px;
+}
+.n-card img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 480 / 330;
+    object-fit: contain;
+    filter: brightness(0.85);
+    transition:
+        filter 0.18s,
+        transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.n-card button:hover img {
+    filter: none;
+    transform: translateY(-2px);
+}
+.n-card-name {
+    margin-top: 6px;
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
     white-space: nowrap;
 }
-.n-kit td span {
+.n-card-spec {
+    margin-top: 3px;
+    font-size: 13px;
     color: var(--mute);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
-.n-kit td:last-child {
-    padding-left: 24px;
-    text-align: right;
-    font-size: 14px;
-    font-variant-numeric: tabular-nums;
+.n-card button[aria-pressed="true"] {
+    border-color: #ffb28a;
+    box-shadow: inset 0 0 0 1px #ffb28a;
+    background: #ffffff0d;
 }
-.n-kit a {
-    color: var(--mute);
-    text-decoration: none;
-    transition: color 0.3s;
-}
-.n-kit a:hover {
-    color: #ffb28a;
+.n-card button[aria-pressed="true"] img {
+    filter: none;
 }
 @media (max-width: 860px) {
     .n-gear .n-wrap {
         grid-template-columns: 1fr;
     }
 }
-/* On a phone each row is the name over its spec, with the count on the right. */
+/* On a phone each row is one swipeable strip, so the model stays near what you pick. */
 @media (max-width: 560px) {
-    .n-kit tr:not(.n-kit-group) {
-        display: grid;
-        grid-template-columns: 1fr auto;
-        padding: 14px 0;
-        border-bottom: 1px solid #ffffff12;
+    .n-picker {
+        gap: 20px;
     }
-    .n-kit tr:not(.n-kit-group) > * {
-        padding: 0;
-        border: 0;
+    .n-pick legend {
+        margin-bottom: 10px;
     }
-    .n-kit th[scope="row"] {
-        grid-column: 1 / -1;
-        padding: 0 0 4px;
+    .n-pick-grid {
+        display: flex;
+        margin: 0 -16px;
+        padding: 2px 16px;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scroll-padding-inline: 16px;
+        scrollbar-width: none;
     }
-    .n-kit td {
-        font-size: 14px;
+    .n-pick-grid::-webkit-scrollbar {
+        display: none;
     }
-    .n-kit td:last-child {
-        padding: 0;
+    .n-card {
+        flex: 0 0 144px;
+        scroll-snap-align: start;
+    }
+    .n-card button {
+        padding: 6px 10px 10px;
+        border-radius: 14px;
+    }
+    .n-card-name {
+        font-size: 15px;
+    }
+    .n-card-spec {
+        font-size: 12px;
     }
 }
-
