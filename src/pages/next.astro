@@ -14,7 +14,7 @@ import { photographs } from "../data/photography";
 import { showcase } from "../data/showcase";
 import { highlight } from "../lib/highlight";
 import { getAllRepositories, getForkedRepositories, getGitHubStats } from "../lib/github";
-import { getMonthlyDownloads } from "../lib/pypi";
+import { getTotalDownloads } from "../lib/pypi";
 import { instruments, streaming, getReleases } from "../data/music";
 import { resume } from "../data/resume";
 import { stops, alongTheWay } from "../data/story";
@@ -129,15 +129,15 @@ const [repositories, forks, gh, downloads] = await Promise.all([
     getAllRepositories(),
     getForkedRepositories(),
     getGitHubStats(),
-    getMonthlyDownloads(showcase.flatMap((p) => (p.pypi ? [p.pypi] : []))),
+    getTotalDownloads(showcase.flatMap((p) => (p.pypi ? [p.pypi] : []))),
 ]);
 const releases = (await getReleases()).sort((a, b) => b.date.localeCompare(a.date));
 const starsOf = (name: string) => repositories.find((r) => r.name === name)?.starCount;
 const projectsShown = showcase.map((p) => ({ ...p, value: p.metric === "stars" ? starsOf(p.repo) : downloads[p.pypi!] }));
-const monthlyDownloads = Object.values(downloads).reduce((a, b) => a + b, 0);
+const totalDownloads = Object.values(downloads).reduce((a, b) => a + b, 0);
 const totals = [
     { value: repositories.reduce((sum, r) => sum + r.starCount, 0), label: "Stars across my repositories" },
-    ...(monthlyDownloads ? [{ value: monthlyDownloads, label: "PyPI downloads last month" }] : []),
+    ...(totalDownloads ? [{ value: totalDownloads, label: "PyPI downloads, all time" }] : []),
     { value: gh.totalContributions, label: "Contributions this year" },
     { value: forks.length, label: "Other people’s projects I’ve patched" },
 ];
@@ -314,7 +314,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
                                     {project.value !== undefined && (
                                         <p class="n-oss-metric">
                                             <span data-count={project.value}>{project.value.toLocaleString("en-US")}</span>
-                                            <small>{project.metric === "stars" ? "stars on GitHub" : "downloads last month"}</small>
+                                            <small>{project.metric === "stars" ? "stars on GitHub" : "downloads, all time"}</small>
                                         </p>
                                     )}
                                     <h3>{project.name}</h3>
