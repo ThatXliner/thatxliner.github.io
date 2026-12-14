@@ -10,6 +10,11 @@ import sitemap from "@astrojs/sitemap";
 // https://astro.build/config
 export default defineConfig({
   site: "https://bryanhu.com",
+
+  // The home page was built at /next before it replaced the old one.
+  redirects: {
+    "/next": "/",
+  },
   vite: {
     plugins: [tailwindcss()],
   },
