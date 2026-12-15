@@ -1,6 +1,7 @@
 ---
 import Heading from "./Heading.astro";
 import PlayablePiano from "@/components/PlayablePiano.astro";
+import PlayableTrombone from "@/components/PlayableTrombone.astro";
 import { instruments, streaming, getReleases } from "@/data/music";
 
 const releases = await getReleases();
@@ -17,6 +18,7 @@ const year = new Date().getFullYear();
                 <h3 class="s-serif">{inst.name}</h3>
                 <p class="s-role">{inst.role}</p>
                 <ul>{inst.awards.map((a) => <li>{a}</li>)}</ul>
+                {inst.name === "Trombone" && <div class="s-trombone"><PlayableTrombone /></div>}
             </article>
         ))}
     </div>
