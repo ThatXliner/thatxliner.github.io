@@ -483,7 +483,11 @@ const recognition: { title: string; rows: Recognition[] }[] = [
                 </header>
 
                 <ol class="n-stops" data-stops>
-                    <svg class="n-thread" aria-hidden="true"><path data-thread-rest /><path data-thread /></svg>
+                    <svg class="n-thread" aria-hidden="true">
+                        <mask id="n-thread-reveal" maskUnits="userSpaceOnUse"><path data-thread-reveal /></mask>
+                        <path data-thread-rest />
+                        <path data-thread mask="url(#n-thread-reveal)" />
+                    </svg>
                     {
                         stops.map((stop, i) => {
                             // Two stops a row, and every other row runs back the other way, so the thread snakes.
