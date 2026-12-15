@@ -327,7 +327,7 @@ function pathScene(section: HTMLElement): Scene {
 
     // Where along the thread each badge sits, and how far down the list the reading line must be
     // to reach it. A row's second badge is reached halfway to the next row, so the thread sweeps
-    // across the row and then drops.
+    // across the row and then bends round.
     let marks: { at: number; length: number }[] = [];
     let total = 0;
     const layout = () => {
@@ -336,15 +336,27 @@ function pathScene(section: HTMLElement): Scene {
             const r = stop.querySelector(".n-badge")!.getBoundingClientRect();
             return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top };
         });
-        const d = points.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("");
-        rest.setAttribute("d", d);
-        thread.setAttribute("d", d);
-        total = 0;
+        const oneColumn = points.every((p) => Math.abs(p.x - points[0].x) < 1);
+        // Straight along a row (or down a single column); between rows, a half-ellipse that
+        // swings out past the badges on that side and comes back in.
+        const steps = points.map((p, i) => {
+            if (!i) return `M${p.x} ${p.y}`;
+            const q = points[i - 1];
+            if (oneColumn || Math.abs(p.y - q.y) < 1) return `L${p.x} ${p.y}`;
+            const outward = p.x > box.width / 2;
+            const room = outward ? document.documentElement.clientWidth - box.left - p.x : box.left + p.x;
+            return `A${Math.min(64, room - 12)} ${(p.y - q.y) / 2} 0 0 ${outward ? 1 : 0} ${p.x} ${p.y}`;
+        });
+        const lengths = steps.map((_, i) => {
+            rest.setAttribute("d", steps.slice(0, i + 1).join(""));
+            return rest.getTotalLength();
+        });
+        total = lengths.at(-1)!;
+        thread.setAttribute("d", steps.join(""));
         marks = points.map((p, i) => {
-            if (i) total += Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y);
             const acrossRow = i > 0 && Math.abs(p.y - points[i - 1].y) < 1;
             const below = points.slice(i + 1).find((q) => q.y > p.y + 1);
-            return { at: acrossRow ? (p.y + (below?.y ?? p.y + 240)) / 2 : p.y, length: total };
+            return { at: acrossRow ? (p.y + (below?.y ?? p.y + 240)) / 2 : p.y, length: lengths[i] };
         });
         thread.style.strokeDasharray = `${total} ${total}`;
     };
