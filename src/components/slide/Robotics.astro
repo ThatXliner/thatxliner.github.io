@@ -6,40 +6,49 @@ import { resume } from "@/data/resume";
 import { stops } from "@/data/story";
 
 const robot = stops.find((s) => s.icon === "robot")!;
-const shots = ["Yellow Payload", "Fine Adjustment"].map((title) => photographs.find((p) => p.title === title)!);
+const shot = photographs.find((p) => p.title === "Fine Adjustment")!;
+const wrote = ["Elevator subsystem", "Driver simulation", "Anti-tip logic", "Structured logging", "Scouting tools"];
 const awards = resume.frcAwards.map((a) => {
     const [label, event] = a.label.split(" — ");
     return { label, event, year: a.year, url: a.url };
 });
-const seasons = new Set(awards.map((a) => a.year)).size;
+const seasons = [...new Set(awards.map((a) => a.year))].map((year) => ({ year, awards: awards.filter((a) => a.year === year) }));
 ---
 
 <section class="s-sec">
     <Heading lead="Code met" rest="the real world." />
     <p class="s-lede" data-in>{robot.body}</p>
-    <div class="s-photos">
-        {shots.map((photo, i) => (
-            <figure data-scrub={i ? "-0.4" : "0.2"}>
-                <div data-in="clip"><Image src={photo.image} alt={photo.alt} widths={[600, 1000]} sizes="(max-width: 760px) 90vw, 45vw" loading="lazy" /></div>
-                <figcaption class="s-caption" data-in><span><b>{photo.title}</b></span><span>{photo.date}</span></figcaption>
-            </figure>
+    <ol class="s-wrote">
+        {wrote.map((thing, i) => (
+            <li data-in style={`--d:${i * 70}ms`}><span>{String(i + 1).padStart(2, "0")}</span>{thing}</li>
         ))}
-    </div>
+    </ol>
 </section>
 
 <section class="s-sec">
-    <Heading lead={`${awards.length} awards,`} rest={`${seasons} seasons.`} />
+    <figure class="s-feature is-wide">
+        <div data-in="clip"><Image src={shot.image} alt={shot.alt} widths={[800, 1400, 2000]} sizes="(max-width: 1240px) 90vw, 1180px" loading="lazy" /></div>
+        <figcaption class="s-caption" data-in><span><b>{shot.title}</b></span><span>{shot.date}</span></figcaption>
+    </figure>
+</section>
+
+<section class="s-sec">
+    <Heading lead={`${awards.length} awards,`} rest={`${seasons.length} seasons.`} />
     <p class="s-lede" data-in>Team awards, won by FRC Team 3256 in the seasons I wrote code for it.</p>
-    <div class="s-rows">
-        {awards.map((a, i) => (
-            <a class="s-row" href={a.url} data-in style={`--d:${Math.min(i, 6) * 60}ms`}>
-                <span>{String(i + 1).padStart(2, "0")}</span>
-                <div>
-                    <h3>{a.label}</h3>
-                    <p>{a.event}</p>
-                </div>
-                <span class="s-row-end"><b>{a.year}</b></span>
-            </a>
-        ))}
-    </div>
+    {seasons.map((season) => (
+        <div class="s-season">
+            <p class="s-season-year" data-in>{season.year}</p>
+            <div class="s-rows">
+                {season.awards.map((a, i) => (
+                    <a class="s-row" href={a.url} data-in style={`--d:${Math.min(i, 6) * 60}ms`}>
+                        <div>
+                            <h3>{a.label}</h3>
+                            <p>{a.event}</p>
+                        </div>
+                        <span class="s-row-end" aria-hidden="true">↗</span>
+                    </a>
+                ))}
+            </div>
+        </div>
+    ))}
 </section>

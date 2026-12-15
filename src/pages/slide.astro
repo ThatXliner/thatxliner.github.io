@@ -12,14 +12,15 @@ import billionBrowse from "@/assets/products/billion-browse.png";
 import billionFeed from "@/assets/products/billion-feed.png";
 import hologram from "@/assets/apps/hologram.png";
 import inkbout from "@/assets/apps/inkbout.png";
-import nerdlens from "@/assets/apps/nerdlens.png";
-import sweepr from "@/assets/apps/sweepr.png";
+import jets from "@/assets/apps/jets.png";
+import youremagic from "@/assets/apps/youremagic.png";
+import quillium from "@/assets/products/quillium-revision.png";
 import zenkoverse from "@/assets/apps/zenkoverse.png";
 import r7 from "@/assets/slide/r7.webp";
 import lens35 from "@/assets/slide/l35.webp";
 import lens50 from "@/assets/slide/l50.webp";
 import lens70200 from "@/assets/slide/l70.webp";
-import robot from "@/assets/slide/robot.webp";
+import payload from "@/assets/slide/payload.webp";
 import ball from "@/assets/slide/ball.webp";
 import fleeting from "@/assets/slide/fleeting.webp";
 import archaea from "@/assets/slide/archaea.webp";
@@ -34,9 +35,14 @@ const photo = (title: string) => photographs.find((p) => p.title === title)!.ima
 type Frame = "cutout" | "shot" | "print" | "cover" | "record";
 /** -2 is far and soft, 2 is near and soft, 0 is in focus. Depth also sets parallax and travel. */
 type Depth = -2 | -1 | 0 | 1 | 2;
-interface Floater { src: string; frame: Frame; x: number; y: number; w: number; r: number; z: Depth }
+interface Slot { x: number; y: number; w: number; r: number; z: Depth }
+/** A floater that is a project can be picked, which swaps it with the hero. */
+interface Floater extends Slot { src: string; frame: Frame; pick?: number }
+/** The line under the body, a link when there's somewhere to go. */
+interface Stat { big: string; rest: string; href?: string }
 type Hero =
     | { kind: "phones"; back: string; front: string }
+    | { kind: "window"; src: string; alt: string; host: string }
     | { kind: "cutout"; src: string; alt: string }
     | { kind: "sleeve"; src: string; alt: string };
 interface Side {
@@ -48,13 +54,94 @@ interface Side {
     title: string;
     tag: string;
     body: string;
-    stat: { big: string; rest: string };
+    stat: Stat;
     hero: Hero;
     /** Width as a share of the screen's short side, and where its centre sits across. */
     heroSize: { w: number; x: number };
     thumb: string;
     floaters: Floater[];
+    /** Set on a side whose hero is one of several things you can pick from the floaters. */
+    projects?: Project[];
 }
+/** What the copy says while a project is the hero. The first project starts there. */
+interface Project {
+    name: string;
+    tag: string;
+    body: string;
+    stat: Stat;
+    hero: Hero;
+    /** How it floats when it isn't the hero. */
+    shot: string;
+}
+
+const inWindow = async (src: ImageMetadata, alt: string, url: string): Promise<Hero> => ({ kind: "window", src: await web(src, 1100), alt, host: new URL(url).host });
+const projects: Project[] = [
+    {
+        name: "Billion",
+        tag: "Billion reads Congress so you don’t have to.",
+        body: "Bills, executive orders, and court rulings in plain language. It started as my Congressional App Challenge entry and outgrew it.",
+        stat: { big: "3rd", rest: "Congressional App Challenge, CA-19", href: "/products/billion" },
+        hero: { kind: "phones", back: await web(billionBrowse, 640), front: await web(billionFeed, 640) },
+        shot: await web(billionFeed, 360),
+    },
+    {
+        name: "Quillium",
+        tag: "Quillium is version control for prose.",
+        body: "Write a sentence three ways and decide later. Every version stays inside the document.",
+        stat: { big: "Web", rest: "Write at quillium.bryanhu.com", href: "https://quillium.bryanhu.com/" },
+        hero: await inWindow(quillium, "Quillium editor with alternative drafts and comments", "https://quillium.bryanhu.com/"),
+        shot: await web(quillium, 560),
+    },
+    {
+        name: "Hologram",
+        tag: "Hologram culls a shoot from the keyboard.",
+        body: "RAW+JPEG control and deep EXIF for photographers, with none of the cloud.",
+        stat: { big: "macOS", rest: "Free at bryanhu.com/hologram", href: "https://bryanhu.com/hologram/" },
+        hero: await inWindow(hologram, "Hologram’s landing page: Cull the shoot. Keep your files.", "https://bryanhu.com/hologram/"),
+        shot: await web(hologram, 520),
+    },
+    {
+        name: "JETS.IO",
+        tag: "JETS.IO puts everyone in one sky.",
+        body: "Pixel-art dogfighting with sprite-stacked jets, cannons that overheat, and a Cobra maneuver that makes chasers overshoot.",
+        stat: { big: "Play", rest: "jets.bryanhu.com", href: "https://jets.bryanhu.com/" },
+        hero: await inWindow(jets, "JETS.IO title screen over a pixel-art sky", "https://jets.bryanhu.com/"),
+        shot: await web(jets, 480),
+    },
+    {
+        name: "yourEmagic",
+        tag: "yourEmagic deals the cards you make up.",
+        body: "Invent creatures, spells, and gear in plain language, then play them at a poker table against friends or bots.",
+        stat: { big: "Play", rest: "youremagic.bryanhu.com", href: "https://youremagic.bryanhu.com/" },
+        hero: await inWindow(youremagic, "yourEmagic title screen in glowing pixel type", "https://youremagic.bryanhu.com/"),
+        shot: await web(youremagic, 480),
+    },
+    {
+        name: "INKBOUT",
+        tag: "INKBOUT is a brawl between stick figures.",
+        body: "Up to four players, bots, procedurally animated fighters, and a training dummy that never complains.",
+        stat: { big: "Play", rest: "inkbout.bryanhu.com", href: "https://inkbout.bryanhu.com/" },
+        hero: await inWindow(inkbout, "INKBOUT menu drawn in ink on paper", "https://inkbout.bryanhu.com/"),
+        shot: await web(inkbout, 440),
+    },
+    {
+        name: "Zenkoverse: Pact",
+        tag: "Zenkoverse: Pact is a dojo at dusk.",
+        body: "Drawn like a manga panel. Train one Technique, then write Pacts that sacrifice part of it to shape what it becomes.",
+        stat: { big: "Play", rest: "zenkoverse.bryanhu.com", href: "https://zenkoverse.bryanhu.com/" },
+        hero: await inWindow(zenkoverse, "Zenkoverse: Pact, a dojo courtyard at dusk", "https://zenkoverse.bryanhu.com/"),
+        shot: await web(zenkoverse, 560),
+    },
+];
+/** Where the projects that aren't the hero float, in project order after the first. */
+const projectSlots: Slot[] = [
+    { x: 31, y: 10, w: 21, r: -8, z: -2 },
+    { x: 74, y: 15, w: 23, r: 7, z: -1 },
+    { x: 91, y: 40, w: 15, r: 4, z: -2 },
+    { x: 82, y: 66, w: 18, r: -5, z: -1 },
+    { x: 38, y: 70, w: 21, r: 6, z: 1 },
+    { x: 66, y: 79, w: 25, r: -9, z: 2 },
+];
 
 const sides: Side[] = [
     {
@@ -63,19 +150,14 @@ const sides: Side[] = [
         word: "CODE",
         colour: "#2a3fd0",
         title: "I build apps.",
-        tag: "Billion reads Congress so you don’t have to.",
-        body: "It turns new bills into plain language. Before it came about twenty smaller things, a few of which people still use.",
-        stat: { big: "3rd", rest: "Congressional App Challenge, CA-19" },
-        hero: { kind: "phones", back: await web(billionBrowse, 640), front: await web(billionFeed, 640) },
+        tag: projects[0].tag,
+        body: projects[0].body,
+        stat: projects[0].stat,
+        hero: projects[0].hero,
         heroSize: { w: 44, x: 57 },
         thumb: await web(billionFeed, 120),
-        floaters: [
-            { src: await web(sweepr, 480), frame: "shot", x: 30, y: 10, w: 20, r: -8, z: -2 },
-            { src: await web(nerdlens, 560), frame: "shot", x: 74, y: 16, w: 24, r: 7, z: -1 },
-            { src: await web(inkbout, 440), frame: "shot", x: 80, y: 64, w: 18, r: -5, z: -2 },
-            { src: await web(hologram, 520), frame: "shot", x: 36, y: 66, w: 22, r: 6, z: 1 },
-            { src: await web(zenkoverse, 560), frame: "shot", x: 68, y: 74, w: 26, r: -9, z: 2 },
-        ],
+        floaters: projectSlots.map((slot, k) => ({ ...slot, src: projects[k + 1].shot, frame: "shot", pick: k + 1 })),
+        projects,
     },
     {
         id: "photographer",
@@ -125,15 +207,16 @@ const sides: Side[] = [
         tag: "With FRC Team 3256, on the code side.",
         body: "Elevator subsystem, driver simulation, anti-tip logic, and the scouting tools nobody thanks you for.",
         stat: { big: "Creativity", rest: "Daly Division, Champs 2025" },
-        hero: { kind: "cutout", src: await web(robot, 800), alt: "Hands tightening a screw on a small mecanum-wheel robot" },
-        heroSize: { w: 42, x: 57 },
-        thumb: await web(robot, 120),
+        hero: { kind: "cutout", src: await web(payload, 1400), alt: "A yellow game ball rising out of our robot’s intake" },
+        heroSize: { w: 66, x: 60 },
+        thumb: await web(payload, 160),
         floaters: [
-            { src: await web(ball, 240), frame: "cutout", x: 34, y: 12, w: 11, r: 0, z: -2 },
-            { src: await web(ball, 280), frame: "cutout", x: 80, y: 18, w: 14, r: 0, z: -1 },
-            { src: await web(ball, 200), frame: "cutout", x: 84, y: 60, w: 9, r: 0, z: -2 },
-            { src: await web(ball, 400), frame: "cutout", x: 70, y: 72, w: 20, r: 0, z: 2 },
-            { src: await web(ball, 260), frame: "cutout", x: 39, y: 70, w: 12, r: 0, z: 1 },
+            { src: await web(photo("Fine Adjustment"), 380), frame: "print", x: 80, y: 14, w: 17, r: 8, z: -2 },
+            { src: await web(ball, 240), frame: "cutout", x: 36, y: 13, w: 10, r: 40, z: -2 },
+            { src: await web(ball, 280), frame: "cutout", x: 62, y: 11, w: 12, r: -70, z: -1 },
+            { src: await web(ball, 200), frame: "cutout", x: 92, y: 52, w: 8, r: 120, z: -2 },
+            { src: await web(ball, 420), frame: "cutout", x: 80, y: 80, w: 19, r: -25, z: 2 },
+            { src: await web(ball, 260), frame: "cutout", x: 40, y: 76, w: 11, r: 160, z: 1 },
         ],
     },
 ];
@@ -175,43 +258,67 @@ const details = [Developer, Photographer, Musician, Robotics];
                                         {front === 1 && (
                                             <div class="s-hero" data-hero>
                                                 <div class="s-hero-inner" data-hero-inner>
-                                                    {side.hero.kind === "phones" && (
-                                                        <div class="s-phones">
-                                                            <div class="s-phone s-phone-back"><img src={side.hero.back} alt="Billion: recent bills with plain-language titles" loading={i ? "lazy" : "eager"} /></div>
-                                                            <div class="s-phone s-phone-front"><img src={side.hero.front} alt="Billion: a bill summary with perspectives and sources" loading={i ? "lazy" : "eager"} /></div>
+                                                    {(side.projects?.map((p) => p.hero) ?? [side.hero]).map((hero, h) => (
+                                                        <div class="s-hero-one" data-project={h} hidden={h > 0}>
+                                                            {hero.kind === "phones" && (
+                                                                <div class="s-phones">
+                                                                    <div class="s-phone s-phone-back"><img src={hero.back} alt="Billion: recent bills with plain-language titles" loading={i ? "lazy" : "eager"} /></div>
+                                                                    <div class="s-phone s-phone-front"><img src={hero.front} alt="Billion: a bill summary with perspectives and sources" loading={i ? "lazy" : "eager"} /></div>
+                                                                </div>
+                                                            )}
+                                                            {hero.kind === "window" && (
+                                                                <div class="s-win">
+                                                                    <div class="s-win-bar" aria-hidden="true"><i /><i /><i /><span>{hero.host}</span></div>
+                                                                    <img src={hero.src} alt={hero.alt} loading="lazy" />
+                                                                </div>
+                                                            )}
+                                                            {hero.kind === "cutout" && <img src={hero.src} alt={hero.alt} loading={i ? "lazy" : "eager"} />}
+                                                            {hero.kind === "sleeve" && (
+                                                                <div class="s-sleeve">
+                                                                    <div class="s-record" data-spin><div class="s-label"><img src={hero.src} alt="" loading="lazy" /></div></div>
+                                                                    <img class="s-cover" src={hero.src} alt={hero.alt} loading="lazy" />
+                                                                </div>
+                                                            )}
                                                         </div>
-                                                    )}
-                                                    {side.hero.kind === "cutout" && <img src={side.hero.src} alt={side.hero.alt} loading={i ? "lazy" : "eager"} />}
-                                                    {side.hero.kind === "sleeve" && (
-                                                        <div class="s-sleeve">
-                                                            <div class="s-record" data-spin><div class="s-label"><img src={side.hero.src} alt="" loading="lazy" /></div></div>
-                                                            <img class="s-cover" src={side.hero.src} alt={side.hero.alt} loading="lazy" />
-                                                        </div>
-                                                    )}
+                                                    ))}
                                                 </div>
                                             </div>
                                         )}
-                                        <div class="s-layer" aria-hidden="true">
-                                            {layer.map((f) => (
-                                                <div class="s-float" data-float data-z={f.z} data-r={f.r} style={`left:${f.x}%;top:${f.y}%;width:${f.w}vmin`}>
-                                                    <div>
-                                                        {f.frame === "record" ? (
-                                                            <div class="s-record s-record-solo" data-spin><div class="s-label"><img src={f.src} alt="" loading="lazy" /></div></div>
-                                                        ) : (
-                                                            <div class={`s-${f.frame}`}><img src={f.src} alt="" loading={i ? "lazy" : "eager"} /></div>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            ))}
+                                        <div class="s-layer" aria-hidden={side.projects ? undefined : "true"}>
+                                            {layer.map((f) => {
+                                                const look = f.frame === "record" ? (
+                                                    <div class="s-record s-record-solo" data-spin><div class="s-label"><img src={f.src} alt="" loading="lazy" /></div></div>
+                                                ) : (
+                                                    <div class={`s-${f.frame}`}><img src={f.src} alt="" loading={i ? "lazy" : "eager"} /></div>
+                                                );
+                                                const place = `left:${f.x}%;top:${f.y}%;width:${f.w}vmin`;
+                                                return f.pick === undefined ? (
+                                                    <div class="s-float" data-float data-z={f.z} data-r={f.r} style={place}><div>{look}</div></div>
+                                                ) : (
+                                                    <button class="s-float s-pick" type="button" data-float data-pick={f.pick} data-z={f.z} data-r={f.r} style={place} aria-label={`Show ${side.projects![f.pick].name}`}>
+                                                        <div>{look}<span class="s-pick-name" data-pick-name>{side.projects![f.pick].name}</span></div>
+                                                    </button>
+                                                );
+                                            })}
                                         </div>
                                     </>
                                 ))}
                                 <div class="s-copy" data-copy>
                                     <p class="s-kicker s-line"><span>{pad(i + 1)}&nbsp; {side.name}</span></p>
                                     <h1 class="s-title s-line"><span>{side.title}</span></h1>
-                                    <p class="s-tag s-line"><span>{side.tag}</span></p>
-                                    <p class="s-body s-line"><span>{side.body}</span></p>
-                                    <p class="s-stat s-line"><span><b>{side.stat.big}</b>&nbsp; {side.stat.rest}</span></p>
+                                    <p class="s-tag s-line"><span data-tag>{side.tag}</span></p>
+                                    <p class="s-body s-line"><span data-body>{side.body}</span></p>
+                                    <p class="s-stat s-line">
+                                        <span data-stat>
+                                            {side.projects ? (
+                                                <a href={side.stat.href}><b>{side.stat.big}</b>&nbsp; {side.stat.rest} <i aria-hidden="true">{side.stat.href?.startsWith("/") ? "→" : "↗"}</i></a>
+                                            ) : (
+                                                <><b>{side.stat.big}</b>&nbsp; {side.stat.rest}</>
+                                            )}
+                                        </span>
+                                    </p>
+                                    {side.projects && <p class="s-hint s-line"><span>Pick any project floating by to bring it forward.</span></p>}
+                                    {side.projects && <script type="application/json" data-projects set:html={JSON.stringify(side.projects.map(({ name, tag, body, stat, shot }) => ({ name, tag, body, stat, shot })))} />}
                                     <p class="s-cue s-line"><span>Scroll for more <i aria-hidden="true">↓</i></span></p>
                                 </div>
                             </div>
