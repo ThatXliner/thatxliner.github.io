@@ -439,29 +439,31 @@ const recognition: { title: string; rows: Recognition[] }[] = [
                                 <h3>{inst.name}</h3>
                                 <p class="n-role">{inst.role}</p>
                                 <ul>{inst.awards.map((a) => <li>{a}</li>)}</ul>
+                                {inst.name === "Piano" && (
+                                    <>
+                                        {releases.length > 0 && (
+                                            <ul class="n-releases">
+                                                {releases.map((release) => (
+                                                    <li>
+                                                        <a href={release.url}>
+                                                            <img src={release.artwork} alt="" loading="lazy" width="600" height="600" />
+                                                            <span>{release.title}</span>
+                                                            <small>{release.date.slice(0, 4)}</small>
+                                                        </a>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                        <div class="n-links n-stream">
+                                            <a class="n-pill" href={streaming.spotify}>Listen on Spotify <span aria-hidden="true">↗</span></a>
+                                            <a class="n-link" href={streaming.appleMusic}>Apple Music <span aria-hidden="true">↗</span></a>
+                                        </div>
+                                    </>
+                                )}
                                 {inst.name === "Trombone" && <div class="n-trombone"><PlayableTrombone /></div>}
                             </article>
                         ))
                     }
-                </div>
-                {
-                    releases.length > 0 && (
-                        <ul class="n-releases">
-                            {releases.map((release, i) => (
-                                <li data-in style={`--d:${Math.min(i, 5) * 60}ms`}>
-                                    <a href={release.url}>
-                                        <img src={release.artwork} alt="" loading="lazy" width="600" height="600" />
-                                        <span>{release.title}</span>
-                                        <small>{release.date.slice(0, 4)}</small>
-                                    </a>
-                                </li>
-                            ))}
-                        </ul>
-                    )
-                }
-                <div class="n-links n-stream" data-in>
-                    <a class="n-pill" href={streaming.spotify}>Listen on Spotify <span aria-hidden="true">↗</span></a>
-                    <a class="n-link" href={streaming.appleMusic}>Apple Music <span aria-hidden="true">↗</span></a>
                 </div>
             </div>
             <PlayablePiano />
