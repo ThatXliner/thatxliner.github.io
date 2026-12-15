@@ -1358,7 +1358,7 @@ a.n-row:hover .n-row-meta b {
     column-gap: clamp(32px, 5vw, 80px);
 }
 /* The thread: stitched while ahead of you, sewn solid behind you. It runs through every badge,
-   across each row and down between them, so it is drawn from where the badges land. */
+   across each row and round a bend into the next, so it is drawn from where the badges land. */
 .n-thread {
     position: absolute;
     inset: 0;
@@ -1401,6 +1401,17 @@ a.n-row:hover .n-row-meta b {
     font-variant-numeric: tabular-nums;
     color: #3a3a40;
     transition: color 0.6s var(--out);
+}
+/* The right-hand column mirrors: badge on the outer edge, text inside it. */
+.n-stop-flip {
+    grid-template-columns: minmax(0, 1fr) var(--rail);
+}
+.n-stop-flip .n-badge {
+    grid-column: 2;
+}
+.n-stop-flip .n-stop-year,
+.n-stop-flip .n-stop-body {
+    grid-column: 1;
 }
 .n-stop.on .n-stop-year {
     color: #f5f5f7;
@@ -1492,11 +1503,11 @@ a.n-stop-team:hover {
     font-size: 15px;
     line-height: 1.6;
 }
-.n-path-foot p,
-.n-path-foot ul {
+.n-path-foot p {
     padding-left: calc(64px + 22px);
 }
 .n-path-foot ul {
+    padding: 0;
     list-style: none;
     margin: 0;
     color: #c9c9ce;
@@ -1523,10 +1534,19 @@ a.n-stop-team:hover {
         --rail: 56px;
         grid-template-columns: 1fr;
     }
-    .n-stop {
+    .n-stop,
+    .n-stop-flip {
         grid-row: auto;
         grid-column: 1;
+        grid-template-columns: var(--rail) minmax(0, 1fr);
         column-gap: 18px;
+    }
+    .n-stop-flip .n-badge {
+        grid-column: 1;
+    }
+    .n-stop-flip .n-stop-year,
+    .n-stop-flip .n-stop-body {
+        grid-column: 2;
     }
     .n-stop-year {
         height: auto;

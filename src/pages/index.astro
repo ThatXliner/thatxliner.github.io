@@ -487,10 +487,11 @@ const recognition: { title: string; rows: Recognition[] }[] = [
                     {
                         stops.map((stop, i) => {
                             // Two stops a row, and every other row runs back the other way, so the thread snakes.
+                            // Right-hand stops keep their badge on the outside, where the thread bends round.
                             const row = Math.floor(i / 2);
                             const col = row % 2 ? 2 - (i % 2) : 1 + (i % 2);
                             return (
-                                <li class="n-stop" data-stop style={`--row:${row + 1};--col:${col}`}>
+                                <li class={col === 2 ? "n-stop n-stop-flip" : "n-stop"} data-stop style={`--row:${row + 1};--col:${col}`}>
                                     <p class="n-stop-year">{stop.year}</p>
                                     <div class="n-badge" aria-hidden="true">
                                         <canvas data-badge={stop.icon} data-tone="rest"></canvas>
