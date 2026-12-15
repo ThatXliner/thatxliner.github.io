@@ -1,4 +1,5 @@
 import gsap from "gsap";
+import { mountGate } from "./name-gate";
 
 /**
  * /slide: one world per side of me. Swiping sideways grows the next world out of the edge
@@ -128,21 +129,22 @@ export function mountSlide(root: HTMLElement) {
     }
     addEventListener("resize", () => paint(current));
 
-    function mark(i: number) {
+    // The address names a side once you change sides, so the home page itself stays at /.
+    function mark(i: number, address = true) {
         dots.forEach((d, j) => d.setAttribute("aria-current", String(j === i)));
         counter.textContent = String(i + 1).padStart(2, "0");
         root.style.setProperty("--tint", sides[i].el.style.getPropertyValue("--bg"));
-        history.replaceState(null, "", `#${sides[i].id}`);
+        if (address) history.replaceState(null, "", `#${sides[i].id}`);
     }
 
-    function settle(i: number) {
+    function settle(i: number, address = true) {
         sides.forEach((s, j) => {
             s.el.classList.toggle("is-on", j === i);
             s.el.inert = j !== i;
         });
         gsap.set(sides[i].el, { zIndex: 2, clipPath: "none" });
         current = i;
-        mark(i);
+        mark(i, address);
         paint(i);
     }
 
@@ -285,17 +287,64 @@ export function mountSlide(root: HTMLElement) {
     if (asked) setLook(asked);
 
     const linked = () => sides.findIndex((s) => `#${s.id}` === location.hash);
-    settle(Math.max(0, linked()));
+    const named = linked();
+    settle(Math.max(0, named), named >= 0);
     addEventListener("hashchange", () => {
         if (linked() >= 0) go(linked());
     });
     sides[current].el.focus({ preventScroll: true });
 
-    if (!still) {
+    /** The first side arriving. Through the gate, it keeps the fall going: things land from in front of you. */
+    const entrance = (fromGate = false) => {
+        if (still) return;
         const s = sides[current];
-        gsap.from(s.lines, { yPercent: 110, duration: 1, ease: "power3.out", stagger: 0.06, delay: 0.2 });
+        gsap.from(s.lines, { yPercent: 110, duration: 1, ease: "power3.out", stagger: 0.06, delay: fromGate ? 0.45 : 0.2 });
+        if (fromGate) {
+            gsap.from(s.hero, { scale: 1.35, opacity: 0, duration: 1.6, ease: "expo.out", delay: 0.15 });
+            gsap.from(s.word, { scale: 1.2, opacity: 0, duration: 1.8, ease: "expo.out" });
+            s.floaters.forEach((f) =>
+                gsap.from(f.el, { scale: 1.8 + f.z * 0.25, opacity: 0, duration: 1.5 + (2 - f.z) * 0.12, ease: "expo.out", delay: (2 - f.z) * 0.06 }),
+            );
+            return;
+        }
         gsap.from(s.hero, { y: 60, opacity: 0, duration: 1.4, ease: "expo.out" });
         gsap.from(s.floaters.map((f) => f.el), { opacity: 0, scale: 0.6, duration: 1.4, ease: "expo.out", stagger: 0.05 });
+    };
+
+    // On the home page the sides wait behind the name, unless a link asked for one of them.
+    const gateEl = root.querySelector<HTMLElement>("[data-gate]");
+    if (gateEl && named < 0) {
+        const stage = root.querySelector<HTMLElement>(".s-stage")!;
+        const chrome = [...root.querySelectorAll<HTMLElement>(".s-stage, .s-picker, .s-looks, .s-count")];
+        const hold = (held: boolean) => {
+            chrome.forEach((el) => (el.inert = held));
+            root.classList.toggle("is-gated", held);
+        };
+        hold(true);
+        const gate = mountGate(gateEl, still, () => {
+            hold(false);
+            sides[current].el.focus({ preventScroll: true });
+            entrance(true);
+        });
+        // Scrolling up from the top of a side rises back out through the name, but not on
+        // the momentum of the scroll that just reached the top.
+        let scrolled = 0;
+        stage.addEventListener("scroll", () => (scrolled = performance.now()), { capture: true, passive: true });
+        stage.addEventListener("wheel", (e) => {
+            if (gate.open && !busy && performance.now() - scrolled > 500 && e.deltaY < -24 && Math.abs(e.deltaY) > Math.abs(e.deltaX) && sides[current].el.scrollTop <= 0) {
+                hold(true);
+                gate.close();
+            }
+        }, { passive: true });
+        root.querySelector(".s-name")?.addEventListener("click", (e) => {
+            e.preventDefault();
+            sides[current].el.scrollTo({ top: 0 });
+            hold(true);
+            gate.close();
+        });
+    } else {
+        gateEl?.remove();
+        entrance();
     }
 
     // Other sides' images wait until the first world is up, then load before anyone swipes.
@@ -308,6 +357,7 @@ interface Project {
     body: string;
     stat: { big: string; rest: string; href?: string };
     shot: string;
+    frame: string;
 }
 
 /**
@@ -330,10 +380,11 @@ function mountPicks(side: Side, still: boolean) {
         tag.textContent = p.tag;
         body.textContent = p.body;
         const link = stat.querySelector("a")!;
-        link.href = p.stat.href ?? "";
+        if (p.stat.href) link.href = p.stat.href;
+        else link.removeAttribute("href");
         link.querySelector("b")!.textContent = p.stat.big;
         link.childNodes[1].textContent = `\u00a0 ${p.stat.rest} `;
-        link.querySelector("i")!.textContent = p.stat.href?.startsWith("/") ? "→" : "↗";
+        link.querySelector("i")!.textContent = p.stat.href ? (p.stat.href.startsWith("/") ? "→" : "↗") : "";
     }
 
     const blurOf = (z: number) => (z === -2 ? 7 : z === -1 ? 3 : z === 2 ? 5 : 0);
@@ -344,7 +395,7 @@ function mountPicks(side: Side, still: boolean) {
         if (busy || next === shown) return;
         const from = heroes[shown];
         const to = heroes[next];
-        const look = button.querySelector<HTMLElement>(".s-shot")!;
+        const look = button.querySelector<HTMLElement>("[data-look]")!;
         const img = look.querySelector("img")!;
         const name = button.querySelector<HTMLElement>("[data-pick-name]")!;
         button.classList.add("is-swapping");
@@ -360,6 +411,7 @@ function mountPicks(side: Side, still: boolean) {
             from.hidden = true;
             to.hidden = false;
             img.src = outgoing.shot;
+            look.className = `s-${outgoing.frame}`;
             write(projects[next]);
             return;
         }
@@ -386,6 +438,7 @@ function mountPicks(side: Side, still: boolean) {
         tl.to(from, { ...into(was), filter: `blur(${blurOf(z) + 2}px)`, opacity: 0, zIndex: 0 }, 0);
         tl.add(() => {
             img.src = outgoing.shot;
+            look.className = `s-${outgoing.frame}`;
         }, 0.5);
         tl.to(look, { opacity: 1, duration: 0.5, ease: "power2.out" }, 0.85);
         tl.to(lines, { yPercent: -110, duration: 0.45, ease: "power3.in", stagger: 0.04 }, 0);
