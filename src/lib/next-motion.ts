@@ -320,19 +320,53 @@ function drawBadges() {
 
 function pathScene(section: HTMLElement): Scene {
     const list = section.querySelector<HTMLElement>("[data-stops]")!;
-    const thread = section.querySelector<HTMLElement>("[data-thread]")!;
+    const rest = section.querySelector<SVGPathElement>("[data-thread-rest]")!;
+    const thread = section.querySelector<SVGPathElement>("[data-thread]")!;
     const stops = [...section.querySelectorAll<HTMLElement>("[data-stop]")];
     drawBadges();
+
+    // Where along the thread each badge sits, and how far down the list the reading line must be
+    // to reach it. A row's second badge is reached halfway to the next row, so the thread sweeps
+    // across the row and then drops.
+    let marks: { at: number; length: number }[] = [];
+    let total = 0;
+    const layout = () => {
+        const box = list.getBoundingClientRect();
+        const points = stops.map((stop) => {
+            const r = stop.querySelector(".n-badge")!.getBoundingClientRect();
+            return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top };
+        });
+        const d = points.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("");
+        rest.setAttribute("d", d);
+        thread.setAttribute("d", d);
+        total = 0;
+        marks = points.map((p, i) => {
+            if (i) total += Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y);
+            const acrossRow = i > 0 && Math.abs(p.y - points[i - 1].y) < 1;
+            const below = points.slice(i + 1).find((q) => q.y > p.y + 1);
+            return { at: acrossRow ? (p.y + (below?.y ?? p.y + 240)) / 2 : p.y, length: total };
+        });
+        thread.style.strokeDasharray = `${total} ${total}`;
+    };
+    layout();
+    document.fonts.ready.then(layout);
+    new ResizeObserver(layout).observe(list);
+
     return {
         el: section,
         update() {
-            const line = innerHeight * 0.6;
-            const r = list.getBoundingClientRect();
-            thread.style.setProperty("--fill", String(motionEnabled() ? clamp((line - r.top) / r.height) : 1));
-            for (const stop of stops) {
-                const reached = !motionEnabled() || stop.getBoundingClientRect().top + 42 < line;
-                stop.classList.toggle("on", reached);
+            const line = innerHeight * 0.6 - list.getBoundingClientRect().top;
+            let drawn = total;
+            if (motionEnabled()) {
+                const next = marks.findIndex((m) => m.at > line);
+                if (next === 0) drawn = 0;
+                else if (next > 0) {
+                    const [a, b] = [marks[next - 1], marks[next]];
+                    drawn = lerp(a.length, b.length, (line - a.at) / (b.at - a.at));
+                }
             }
+            thread.style.strokeDashoffset = String(total - drawn);
+            stops.forEach((stop, i) => stop.classList.toggle("on", drawn >= marks[i].length - 0.5));
         },
     };
 }

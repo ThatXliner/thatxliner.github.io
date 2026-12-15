@@ -1348,41 +1348,53 @@ a.n-row:hover .n-row-meta b {
 }
 
 .n-stops {
-    --year: minmax(0, 0.7fr);
     --rail: 64px;
     position: relative;
     list-style: none;
     padding: 0;
     margin: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: clamp(32px, 5vw, 80px);
 }
-/* The thread: stitched while ahead of you, sewn solid behind you. */
+/* The thread: stitched while ahead of you, sewn solid behind you. It runs through every badge,
+   across each row and down between them, so it is drawn from where the badges land. */
 .n-thread {
     position: absolute;
-    top: 32px;
-    bottom: 32px;
-    left: calc((100% - var(--rail)) * 0.7 / 2.7 + var(--rail) / 2);
-    width: 2px;
-    translate: -1px 0;
-    background: repeating-linear-gradient(#ffffff2e 0 9px, transparent 9px 16px);
-}
-.n-thread i {
-    position: absolute;
     inset: 0;
-    background: #ffb28a;
-    transform-origin: top;
-    transform: scaleY(var(--fill, 0));
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    fill: none;
+    stroke-width: 2;
 }
+.n-thread [data-thread-rest] {
+    stroke: #ffffff2e;
+    stroke-dasharray: 9 7;
+}
+.n-thread [data-thread] {
+    stroke: #ffb28a;
+}
+/* Text hangs right of the badge, clear of the thread on either side. */
 .n-stop {
     position: relative;
+    grid-row: var(--row);
+    grid-column: var(--col);
     display: grid;
-    grid-template-columns: var(--year) var(--rail) minmax(0, 2fr);
-    gap: 0;
-    padding: 0 0 clamp(36px, 6svh, 64px);
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 22px;
+    align-content: start;
+    padding: 0 0 clamp(40px, 7svh, 72px);
 }
+/* The year sits on the thread, just above it; the rest hangs below. */
 .n-stop-year {
-    padding: 16px 28px 0 0;
-    text-align: right;
-    font-size: clamp(26px, 2.6vw, 40px);
+    grid-column: 2;
+    height: calc(var(--rail) / 2 - 7px);
+    display: flex;
+    align-items: flex-end;
+    font-size: clamp(24px, 2.2vw, 32px);
     font-weight: 650;
     letter-spacing: -0.05em;
     line-height: 1;
@@ -1395,6 +1407,9 @@ a.n-row:hover .n-row-meta b {
 }
 .n-badge {
     position: relative;
+    z-index: 1;
+    grid-row: 1 / span 2;
+    grid-column: 1;
     width: var(--rail);
     height: var(--rail);
 }
@@ -1416,7 +1431,8 @@ a.n-row:hover .n-row-meta b {
     transform: none;
 }
 .n-stop-body {
-    padding: 14px 0 0 32px;
+    grid-column: 2;
+    padding-top: 22px;
     max-width: 40rem;
 }
 .n-stop-body h3 {
@@ -1466,22 +1482,22 @@ a.n-stop-team:hover {
     color: #fff;
 }
 
+/* Lined up with the stops' text columns above it. */
 .n-path-foot {
     display: grid;
-    grid-template-columns: var(--year, minmax(0, 0.7fr)) minmax(0, 2fr);
-    gap: 32px;
+    grid-template-columns: 1fr 1fr;
+    column-gap: clamp(32px, 5vw, 80px);
     padding-top: 28px;
     border-top: 1px solid #ffffff1c;
     font-size: 15px;
     line-height: 1.6;
 }
-.n-path-foot p {
-    text-align: right;
-    padding-right: calc(64px / 2 + 28px);
+.n-path-foot p,
+.n-path-foot ul {
+    padding-left: calc(64px + 22px);
 }
 .n-path-foot ul {
     list-style: none;
-    padding: 0;
     margin: 0;
     color: #c9c9ce;
 }
@@ -1490,9 +1506,9 @@ a.n-stop-team:hover {
         grid-template-columns: 1fr;
         gap: 8px;
     }
-    .n-path-foot p {
-        text-align: left;
-        padding: 0;
+    .n-path-foot p,
+    .n-path-foot ul {
+        padding-left: 0;
     }
 }
 
@@ -1505,26 +1521,20 @@ a.n-stop-team:hover {
     }
     .n-stops {
         --rail: 56px;
-    }
-    .n-thread {
-        left: calc(var(--rail) / 2);
+        grid-template-columns: 1fr;
     }
     .n-stop {
-        grid-template-columns: var(--rail) minmax(0, 1fr);
+        grid-row: auto;
+        grid-column: 1;
+        column-gap: 18px;
     }
     .n-stop-year {
-        grid-column: 2;
-        text-align: left;
-        padding: 0 0 6px 18px;
+        height: auto;
+        padding: 14px 0 6px;
         font-size: 26px;
     }
-    .n-badge {
-        grid-row: 1 / span 2;
-        grid-column: 1;
-    }
     .n-stop-body {
-        grid-column: 2;
-        padding: 0 0 0 18px;
+        padding-top: 4px;
     }
 }
 .n-still .n-stop-body > * {
