@@ -117,6 +117,77 @@ html:has(.slide) body {
 .s-float[data-z="2"] {
     filter: blur(5px);
 }
+/* A project you can pick comes into focus under the pointer and says what it is. */
+.s-pick {
+    pointer-events: auto;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: filter 0.6s var(--e), opacity 0.6s var(--e);
+}
+.s-pick:focus-visible {
+    filter: none;
+    opacity: 1;
+    z-index: 6;
+}
+.s-pick .s-shot {
+    aspect-ratio: 16 / 10;
+    transition: scale 0.6s var(--e), box-shadow 0.6s var(--e);
+}
+.s-pick:focus-visible .s-shot {
+    scale: 1.06;
+    box-shadow: 0 0 0 2px var(--ink), 0 30px 60px rgb(0 0 0 / 0.45);
+}
+.s-pick-name {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 12px);
+    padding: 6px 12px;
+    border-radius: 99px;
+    background: var(--ink);
+    color: #0b0b0c;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0;
+    translate: 0 -6px;
+    transition: opacity 0.4s var(--e), translate 0.6s var(--e);
+}
+.s-pick .s-shot img {
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+}
+.s-pick.is-swapping .s-pick-name {
+    opacity: 0;
+    transition: none;
+}
+.s-pick:focus-visible:not(.is-swapping) .s-pick-name {
+    opacity: 1;
+    translate: 0 0;
+}
+.s-pick > div {
+    position: relative;
+}
+@media (hover: hover) {
+    .s-pick:hover {
+        filter: none;
+        opacity: 1;
+        z-index: 6;
+    }
+    .s-pick:hover .s-shot {
+        scale: 1.06;
+        box-shadow: 0 0 0 2px var(--ink), 0 30px 60px rgb(0 0 0 / 0.45);
+    }
+    .s-pick:hover:not(.is-swapping) .s-pick-name {
+        opacity: 1;
+        translate: 0 0;
+    }
+}
 .s-cutout img {
     filter: drop-shadow(0 30px 40px rgb(0 0 0 / 0.35));
 }
@@ -141,7 +212,48 @@ html:has(.slide) body {
     width: var(--hw);
 }
 .s-hero-inner {
+    display: grid;
     filter: drop-shadow(0 50px 60px rgb(0 0 0 / 0.4));
+}
+.s-hero-one {
+    grid-area: 1 / 1;
+    align-self: center;
+}
+/* A web app sits in a plain window, wider than the phones and leaning back a little. */
+.s-win {
+    width: 150%;
+    margin-left: -12%;
+    rotate: -3deg;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #161618;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+.s-win img {
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    object-position: top;
+}
+.s-win-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    font-size: 11px;
+    color: rgb(255 255 255 / 0.5);
+}
+.s-win-bar i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.18);
+}
+.s-win-bar span {
+    flex: 1;
+    margin-right: 39px;
+    text-align: center;
+    letter-spacing: 0.01em;
 }
 .s-phones {
     position: relative;
@@ -280,6 +392,27 @@ html:has(.slide) body {
     font-weight: 800;
     letter-spacing: -0.03em;
 }
+.s-stat a {
+    display: inline-block;
+    text-decoration: underline;
+    text-decoration-color: rgb(255 255 255 / 0.3);
+    text-underline-offset: 6px;
+    transition: text-decoration-color 0.3s;
+}
+.s-stat a:hover {
+    text-decoration-color: var(--ink);
+}
+.s-stat a i {
+    font-style: normal;
+}
+.s-hint {
+    margin-top: 22px;
+    font-size: 13px;
+    color: rgb(255 255 255 / 0.62);
+}
+.s-hint + .s-cue {
+    margin-top: 6px;
+}
 .s-cue {
     margin-top: 26px;
     font-size: 13px;
@@ -311,12 +444,16 @@ html:has(.slide) body {
     font-size: 14px;
     pointer-events: none;
 }
+/* Under the nav, the detail page blurs away in its own colour instead of under a black bar. */
 .s-nav::before {
     content: "";
     position: absolute;
-    inset: 0 0 -24px;
+    inset: 0 0 -28px;
     z-index: -1;
-    background: linear-gradient(rgb(11 11 12 / 0.92) 40%, rgb(11 11 12 / 0));
+    background: color-mix(in srgb, var(--tint, #0b0b0c) 14%, rgb(11 11 12 / 0.55));
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    mask: linear-gradient(#000 55%, transparent);
     opacity: 0;
     transition: opacity 0.5s;
 }
@@ -699,6 +836,10 @@ a.s-row:hover h3 {
 .s-feature img {
     border-radius: 18px;
 }
+.s-feature.is-wide img {
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
 .s-caption {
     display: flex;
     justify-content: space-between;
@@ -841,18 +982,6 @@ a.s-row:hover h3 {
     margin-top: clamp(40px, 7vh, 72px);
 }
 
-.s-photos {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: clamp(14px, 2vw, 28px);
-    margin-top: clamp(48px, 8vh, 80px);
-}
-.s-photos figure:nth-child(2) {
-    margin-top: 14vh;
-}
-.s-photos img {
-    border-radius: 14px;
-}
 
 /* The way out of a side is the way into the next. */
 .s-next {
@@ -988,6 +1117,10 @@ a.s-row:hover h3 {
         top: 32%;
         width: calc(var(--hw) * 1.25);
     }
+    .s-win {
+        width: 125%;
+        margin-left: -12%;
+    }
     .s-word {
         top: 34%;
         font-size: 44vw;
@@ -1019,14 +1152,12 @@ a.s-row:hover h3 {
     }
     .s-pair,
     .s-pair.is-flip,
-    .s-instruments,
-    .s-photos {
+    .s-instruments {
         grid-template-columns: 1fr;
     }
     .s-pair.is-flip > :first-child {
         order: 0;
     }
-    .s-photos figure:nth-child(2),
     .s-gallery > div:nth-child(2) {
         margin-top: 0;
     }
@@ -1049,5 +1180,62 @@ a.s-row:hover h3 {
     .s-row-end b {
         display: inline;
         margin-right: 6px;
+    }
+}
+
+/* What I wrote for the robot, as a list you read in one breath. */
+.s-wrote {
+    margin-top: clamp(40px, 7vh, 72px);
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid rgb(255 255 255 / 0.14);
+}
+.s-wrote li {
+    display: flex;
+    align-items: baseline;
+    gap: clamp(16px, 3vw, 40px);
+    padding: clamp(14px, 2.4vh, 24px) 0;
+    border-bottom: 1px solid rgb(255 255 255 / 0.14);
+    font-size: clamp(1.8rem, 4.2vw, 3.6rem);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
+}
+.s-wrote span {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--mute);
+    font-variant-numeric: tabular-nums;
+    min-width: 2ch;
+}
+
+/* Awards sit under the season they were won in. */
+.s-season {
+    display: grid;
+    grid-template-columns: minmax(120px, 1fr) 3fr;
+    gap: clamp(20px, 4vw, 64px);
+    margin-top: clamp(40px, 7vh, 72px);
+}
+.s-season-year {
+    align-self: start;
+    position: sticky;
+    top: 96px;
+    font-size: clamp(2.6rem, 5vw, 4.2rem);
+    font-weight: 700;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+.s-season .s-rows {
+    margin-top: 0;
+}
+.s-season .s-row {
+    grid-template-columns: 1fr auto;
+}
+@media (max-width: 760px) {
+    .s-season {
+        grid-template-columns: 1fr;
+        gap: 16px;
     }
 }

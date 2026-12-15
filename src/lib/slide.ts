@@ -78,8 +78,9 @@ export function mountSlide(root: HTMLElement) {
             if (r.bottom < -h || r.top > 2 * h) continue;
             if (el.dataset.scrub) el.style.translate = `0 ${((r.top + r.height / 2 - h / 2) / h) * Number(el.dataset.scrub) * 100}px`;
             else {
-                const progress = (h - r.top) / (h + r.height);
-                el.style.translate = `${(progress - 0.5) * Number(el.dataset.scrubX) * innerWidth}px 0`;
+                // A row wider than the screen slides across while it passes the middle of the screen.
+                const progress = smooth(0, 1, (h * 0.85 - r.top) / (h * 0.7));
+                el.style.translate = `${-progress * Math.max(0, el.scrollWidth - innerWidth)}px 0`;
             }
         }
     }
@@ -130,6 +131,7 @@ export function mountSlide(root: HTMLElement) {
     function mark(i: number) {
         dots.forEach((d, j) => d.setAttribute("aria-current", String(j === i)));
         counter.textContent = String(i + 1).padStart(2, "0");
+        root.style.setProperty("--tint", sides[i].el.style.getPropertyValue("--bg"));
         history.replaceState(null, "", `#${sides[i].id}`);
     }
 
@@ -234,6 +236,8 @@ export function mountSlide(root: HTMLElement) {
         });
     }
 
+    for (const s of sides) mountPicks(s, still);
+
     // Controls. Things you can play with keep their own drags and arrow keys.
     const playable = (t: EventTarget | null) => t instanceof Element && !!t.closest("a, button, input, .playable-piano, .playable-trombone");
     dots.forEach((d) => d.addEventListener("click", () => go(Number(d.dataset.dot))));
@@ -296,4 +300,98 @@ export function mountSlide(root: HTMLElement) {
 
     // Other sides' images wait until the first world is up, then load before anyone swipes.
     addEventListener("load", () => root.querySelectorAll<HTMLImageElement>("[data-scene] img[loading=lazy]").forEach((img) => (img.loading = "eager")), { once: true });
+}
+
+interface Project {
+    name: string;
+    tag: string;
+    body: string;
+    stat: { big: string; rest: string; href?: string };
+    shot: string;
+}
+
+/**
+ * On a side with projects, each floater is a project. Picking one swaps it with the hero:
+ * the picked one flies in from its spot and comes into focus while the old hero shrinks
+ * back into that spot and blurs.
+ */
+function mountPicks(side: Side, still: boolean) {
+    const data = side.el.querySelector("[data-projects]");
+    if (!data) return;
+    const projects: Project[] = JSON.parse(data.textContent!);
+    const heroes = [...side.el.querySelectorAll<HTMLElement>("[data-project]")];
+    const copy = (name: string) => side.el.querySelector<HTMLElement>(`[data-${name}]`)!;
+    const [tag, body, stat] = ["tag", "body", "stat"].map(copy);
+    const lines = [tag, body, stat];
+    let shown = 0;
+    let busy = false;
+
+    function write(p: Project) {
+        tag.textContent = p.tag;
+        body.textContent = p.body;
+        const link = stat.querySelector("a")!;
+        link.href = p.stat.href ?? "";
+        link.querySelector("b")!.textContent = p.stat.big;
+        link.childNodes[1].textContent = `\u00a0 ${p.stat.rest} `;
+        link.querySelector("i")!.textContent = p.stat.href?.startsWith("/") ? "→" : "↗";
+    }
+
+    const blurOf = (z: number) => (z === -2 ? 7 : z === -1 ? 3 : z === 2 ? 5 : 0);
+    const centre = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+
+    function pick(button: HTMLButtonElement) {
+        const next = Number(button.dataset.pick);
+        if (busy || next === shown) return;
+        const from = heroes[shown];
+        const to = heroes[next];
+        const look = button.querySelector<HTMLElement>(".s-shot")!;
+        const img = look.querySelector("img")!;
+        const name = button.querySelector<HTMLElement>("[data-pick-name]")!;
+        button.classList.add("is-swapping");
+        const z = Number(button.dataset.z);
+        const tilt = Number(button.dataset.r);
+        const outgoing = projects[shown];
+        button.dataset.pick = String(shown);
+        button.setAttribute("aria-label", `Show ${outgoing.name}`);
+        name.textContent = outgoing.name;
+        shown = next;
+
+        if (still) {
+            from.hidden = true;
+            to.hidden = false;
+            img.src = outgoing.shot;
+            write(projects[next]);
+            return;
+        }
+        busy = true;
+        const slot = look.getBoundingClientRect();
+        const was = from.getBoundingClientRect();
+        to.hidden = false;
+        const now = to.getBoundingClientRect();
+        const at = centre(slot);
+        const into = (r: DOMRect) => ({ x: at.x - centre(r).x, y: at.y - centre(r).y, scale: slot.width / r.width, rotation: tilt });
+
+        const tl = gsap.timeline({
+            defaults: { duration: 1.1, ease: "expo.inOut" },
+            onComplete() {
+                from.hidden = true;
+                button.classList.remove("is-swapping");
+                gsap.set(from, { clearProps: "all" });
+                gsap.set(to, { clearProps: "all" });
+                busy = false;
+            },
+        });
+        tl.set(look, { opacity: 0 }, 0);
+        tl.fromTo(to, { ...into(now), filter: `blur(${blurOf(z)}px)`, zIndex: 1 }, { x: 0, y: 0, scale: 1, rotation: 0, filter: "blur(0px)" }, 0);
+        tl.to(from, { ...into(was), filter: `blur(${blurOf(z) + 2}px)`, opacity: 0, zIndex: 0 }, 0);
+        tl.add(() => {
+            img.src = outgoing.shot;
+        }, 0.5);
+        tl.to(look, { opacity: 1, duration: 0.5, ease: "power2.out" }, 0.85);
+        tl.to(lines, { yPercent: -110, duration: 0.45, ease: "power3.in", stagger: 0.04 }, 0);
+        tl.add(() => write(projects[next]), 0.55);
+        tl.fromTo(lines, { yPercent: 110 }, { yPercent: 0, duration: 0.8, ease: "power3.out", stagger: 0.06 }, 0.58);
+    }
+
+    side.el.querySelectorAll<HTMLButtonElement>("[data-pick]").forEach((b) => b.addEventListener("click", () => pick(b)));
 }
