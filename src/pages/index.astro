@@ -174,9 +174,10 @@ const recognition: { title: string; rows: Recognition[] }[] = [
     <header class="n-nav">
         <a href="#top" class="n-nav-name">Bryan Hu</a>
         <nav aria-label="Sections">
-            <a href="#work">Work</a>
-            <a href="#photographs">Photographs</a>
+            <a href="/thelist">Work</a>
+            <a href="/photography">Photographs</a>
             <a href="#music">Music</a>
+            <a href="/blog">Blog</a>
             <a href="#contact">Contact</a>
             <a class="n-nav-resume" href="/resume.pdf" download="BryanHu_Resume.pdf">Résumé</a>
         </nav>
@@ -482,24 +483,29 @@ const recognition: { title: string; rows: Recognition[] }[] = [
                 </header>
 
                 <ol class="n-stops" data-stops>
-                    <div class="n-thread" aria-hidden="true"><i data-thread></i></div>
+                    <svg class="n-thread" aria-hidden="true"><path data-thread-rest /><path data-thread /></svg>
                     {
-                        stops.map((stop) => (
-                            <li class="n-stop" data-stop>
-                                <p class="n-stop-year">{stop.year}</p>
-                                <div class="n-badge" aria-hidden="true">
-                                    <canvas data-badge={stop.icon} data-tone="rest"></canvas>
-                                    <canvas data-badge={stop.icon} data-tone="lit"></canvas>
-                                </div>
-                                <div class="n-stop-body">
-                                    <h3>{stop.title}</h3>
-                                    <p>{stop.body}</p>
-                                    {stop.awards.length > 0 && <ul class="n-stop-awards">{stop.awards.map((award) => <li>{award}</li>)}</ul>}
-                                    {stop.team && <a class="n-stop-awards n-stop-team" href="#receipts">With FRC Team 3256 · {resume.frcAwards.length} team awards <span aria-hidden="true">↓</span></a>}
-                                    {stop.link && <a class="n-link" href={stop.link}>{stop.linkText} <span aria-hidden="true">→</span></a>}
-                                </div>
-                            </li>
-                        ))
+                        stops.map((stop, i) => {
+                            // Two stops a row, and every other row runs back the other way, so the thread snakes.
+                            const row = Math.floor(i / 2);
+                            const col = row % 2 ? 2 - (i % 2) : 1 + (i % 2);
+                            return (
+                                <li class="n-stop" data-stop style={`--row:${row + 1};--col:${col}`}>
+                                    <p class="n-stop-year">{stop.year}</p>
+                                    <div class="n-badge" aria-hidden="true">
+                                        <canvas data-badge={stop.icon} data-tone="rest"></canvas>
+                                        <canvas data-badge={stop.icon} data-tone="lit"></canvas>
+                                    </div>
+                                    <div class="n-stop-body">
+                                        <h3>{stop.title}</h3>
+                                        <p>{stop.body}</p>
+                                        {stop.awards.length > 0 && <ul class="n-stop-awards">{stop.awards.map((award) => <li>{award}</li>)}</ul>}
+                                        {stop.team && <a class="n-stop-awards n-stop-team" href="#receipts">With FRC Team 3256 · {resume.frcAwards.length} team awards <span aria-hidden="true">↓</span></a>}
+                                        {stop.link && <a class="n-link" href={stop.link}>{stop.linkText} <span aria-hidden="true">→</span></a>}
+                                    </div>
+                                </li>
+                            );
+                        })
                     }
                 </ol>
 
