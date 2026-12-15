@@ -1368,13 +1368,22 @@ a.n-row:hover .n-row-meta b {
     pointer-events: none;
     fill: none;
     stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 .n-thread [data-thread-rest] {
     stroke: #ffffff2e;
+    stroke-width: 1.6;
     stroke-dasharray: 9 7;
 }
 .n-thread [data-thread] {
-    stroke: #ffb28a;
+    fill: #ffb28a;
+    stroke: none;
+}
+/* Uncovers the ink as you scroll. */
+.n-thread [data-thread-reveal] {
+    stroke: #fff;
+    stroke-width: 14;
 }
 /* Text hangs right of the badge, clear of the thread on either side. */
 .n-stop {
@@ -1391,7 +1400,7 @@ a.n-row:hover .n-row-meta b {
 /* The year sits on the thread, just above it; the rest hangs below. */
 .n-stop-year {
     grid-column: 2;
-    height: calc(var(--rail) / 2 - 7px);
+    height: calc(var(--rail) / 2 - 11px);
     display: flex;
     align-items: flex-end;
     font-size: clamp(24px, 2.2vw, 32px);
@@ -1443,7 +1452,7 @@ a.n-row:hover .n-row-meta b {
 }
 .n-stop-body {
     grid-column: 2;
-    padding-top: 22px;
+    padding-top: 26px;
     max-width: 40rem;
 }
 .n-stop-body h3 {
