@@ -19,6 +19,7 @@ import fallenCone from "@/assets/photography/fallen-cone.webp";
 import fallenLight from "@/assets/photography/fallen-light.webp";
 import findingAHold from "@/assets/photography/finding-a-hold.webp";
 import fineAdjustment from "@/assets/photography/fine-adjustment.webp";
+import orion from "@/assets/photography/orion.jpg";
 import firmament from "@/assets/photography/firmament.webp";
 import gateInFog from "@/assets/photography/gate-in-fog.webp";
 import ghostPlay from "@/assets/photography/ghost-play.webp";
@@ -77,6 +78,14 @@ export const photographs: Photograph[] = [
         featured: true,
         award: "Excellence Award, Creative Youth Awards 2026",
         image: october,
+    },
+    {
+        title: "Orion",
+        alt: "The pink and blue glow of the Orion Nebula amid a field of stars",
+        date: "December 2026",
+        camera: "Canon EOS R7",
+        featured: true,
+        image: orion,
     },
     {
         title: "Counterweight",
