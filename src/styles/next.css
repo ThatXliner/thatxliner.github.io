@@ -1366,6 +1366,16 @@ a.n-row:hover .n-row-meta b {
     gap: clamp(40px, 7vw, 120px);
     align-items: start;
 }
+.n-ledger-resume {
+    margin-top: 28px;
+}
+.n-ledger-resume small {
+    color: #0a0a0b80;
+    font-size: 12px;
+}
+.n-ledger-resume:hover span {
+    transform: translateY(2px);
+}
 /* SkillGrid reads the main site's tokens; here they are set for the dark page. */
 .n-skills {
     --color-hairline: #ffffff1a;
