@@ -400,25 +400,48 @@
     transform: perspective(1400px) rotateX(34deg) rotateZ(-7deg);
 }
 .w-piano-keys {
+    position: relative;
     display: flex;
     gap: 2px;
+    touch-action: pan-y;
 }
-.w-piano-keys i {
-    position: relative;
+.w-piano button {
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: translate 0.12s var(--e), background 0.12s;
+}
+.w-piano button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -4px;
+}
+.w-white {
     flex: 1;
     aspect-ratio: 1 / 5.2;
     border-radius: 0 0 5px 5px;
     background: linear-gradient(#f6f3ee 82%, #d9d3ca);
     box-shadow: inset 0 -4px 0 rgb(0 0 0 / 0.08);
 }
-.w-piano-keys b {
+.w-white.is-down {
+    translate: 0 3px;
+    background: linear-gradient(#e6e0d6 70%, #cfc8bd);
+    box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.08);
+}
+.w-black {
     position: absolute;
     z-index: 1;
-    right: -32%;
     top: 0;
-    width: 60%;
+    left: calc((var(--i) + 1) * 100% / var(--n));
+    width: calc(60% / var(--n));
     height: 62%;
+    translate: -50% 0;
     border-radius: 0 0 4px 4px;
     background: linear-gradient(#34343a, #0b0b0c 70%);
     box-shadow: inset 0 -3px 0 rgb(255 255 255 / 0.08), 0 4px 6px rgb(0 0 0 / 0.35);
+}
+.w-black.is-down {
+    translate: -50% 2px;
+    background: linear-gradient(#26262b, #050506 80%);
+    box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.35);
 }

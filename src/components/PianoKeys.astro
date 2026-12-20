@@ -1,11 +1,72 @@
 ---
-/** A keyboard drawn in CSS, some octaves of it, for the 2017 world on the home page. */
+/** A playable keyboard drawn in CSS, some octaves of it, for the 2017 world on the home page. */
 const { octaves } = Astro.props as { octaves: number };
-// Of the seven white keys in an octave, C D F G A have a black key after them.
-const sharp = [true, true, false, true, true, true, false];
-const whites = Array.from({ length: octaves * 7 + 1 }, (_, k) => k < octaves * 7 && sharp[k % 7]);
+const names = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+const steps = [0, 2, 4, 5, 7, 9, 11];
+// Semitones above middle C, one more white key to close on a C.
+const whites = Array.from({ length: octaves * 7 + 1 }, (_, k) => 12 * Math.floor(k / 7) + steps[k % 7]);
+const blacks = whites.flatMap((note, i) => (i < whites.length - 1 && [0, 2, 5, 7, 9].includes(note % 12) ? [{ note: note + 1, i }] : []));
+const label = (note: number) => `${names[note % 12]}${4 + Math.floor(note / 12)}`;
 ---
 
-<div class="w-piano" role="img" aria-label="A piano keyboard">
-    <div class="w-piano-keys">{whites.map((black) => <i>{black && <b />}</i>)}</div>
+<div class="w-piano" style={`--n:${whites.length}`} role="group" aria-label="A playable piano">
+    <div class="w-piano-keys">
+        {whites.map((note) => <button class="w-white" type="button" data-key={note} aria-label={label(note)} />)}
+        {blacks.map(({ note, i }) => <button class="w-black" type="button" data-key={note} aria-label={label(note)} style={`--i:${i}`} />)}
+    </div>
 </div>
+
+<script>
+    import { strike, wake } from "../lib/piano-tone";
+
+    document.querySelectorAll<HTMLElement>(".w-piano").forEach((piano) => {
+        const sounding = new Map<HTMLButtonElement, () => void>();
+        const down = (key: HTMLButtonElement) => {
+            if (sounding.has(key)) return;
+            sounding.set(key, strike(Number(key.dataset.key)));
+            key.classList.add("is-down");
+        };
+        const up = (key: HTMLButtonElement) => {
+            sounding.get(key)?.();
+            sounding.delete(key);
+            key.classList.remove("is-down");
+        };
+
+        // Sliding across the keys is a glissando, as on the big piano.
+        const held = new Map<number, HTMLButtonElement>();
+        const keyAt = (e: PointerEvent) => document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLButtonElement>("[data-key]");
+        piano.addEventListener("pointerdown", (e) => {
+            const key = (e.target as Element).closest<HTMLButtonElement>("[data-key]");
+            if (!key || e.button !== 0) return;
+            e.preventDefault();
+            if (key.hasPointerCapture(e.pointerId)) key.releasePointerCapture(e.pointerId);
+            held.set(e.pointerId, key);
+            down(key);
+        });
+        piano.addEventListener("pointermove", (e) => {
+            const current = held.get(e.pointerId);
+            const next = current && keyAt(e);
+            if (!current || next === current) return;
+            up(current);
+            if (next && piano.contains(next)) held.set(e.pointerId, next), down(next);
+            else held.delete(e.pointerId);
+        });
+        const lift = (e: PointerEvent) => {
+            const key = held.get(e.pointerId);
+            if (!key) return;
+            wake();
+            held.delete(e.pointerId);
+            up(key);
+        };
+        addEventListener("pointerup", lift);
+        addEventListener("pointercancel", lift);
+
+        // Enter or space on a focused key plays it once.
+        piano.addEventListener("click", (e) => {
+            const key = (e.target as Element).closest<HTMLButtonElement>("[data-key]");
+            if (!key || e.detail !== 0) return;
+            down(key);
+            setTimeout(() => up(key), 400);
+        });
+    });
+</script>
