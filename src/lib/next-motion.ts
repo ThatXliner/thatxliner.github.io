@@ -1,6 +1,5 @@
 import { motionEnabled } from "./motion";
 import { nameOutline } from "../data/name-outline";
-import { ICONS } from "./stop-icons";
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -290,158 +289,6 @@ function photoScene(section: HTMLElement): Scene {
     };
 }
 
-/* ------------------------------------------------------------------ path */
-
-/** Each badge is drawn twice, the way the /room rug draws it: stitched at rest, sewn solid once reached. */
-function drawBadges() {
-    document.querySelectorAll<HTMLCanvasElement>("[data-badge]").forEach((canvas) => {
-        const size = canvas.clientWidth || 84;
-        const dpr = Math.min(devicePixelRatio, 2);
-        canvas.width = canvas.height = size * dpr;
-        const g = canvas.getContext("2d")!;
-        const lit = canvas.dataset.tone === "lit";
-        const R = size * 0.42;
-        g.scale(dpr, dpr);
-        g.translate(size / 2, size / 2);
-        g.beginPath();
-        g.arc(0, 0, R, 0, Math.PI * 2);
-        g.fillStyle = lit ? "#2a211b" : "#141417";
-        g.fill();
-        g.lineWidth = lit ? 2 : 1.5;
-        g.strokeStyle = lit ? "#ffb28a" : "#5a5a61";
-        g.setLineDash(lit ? [] : [3.5, 3]);
-        g.stroke();
-        g.setLineDash(lit ? [] : [2.5, 2.5]);
-        g.lineWidth = lit ? 2 : 1.6;
-        g.lineCap = g.lineJoin = "round";
-        (ICONS[canvas.dataset.badge!] ?? ICONS.flag)(g, R * 1.15);
-    });
-}
-
-function pathScene(section: HTMLElement): Scene {
-    const list = section.querySelector<HTMLElement>("[data-stops]")!;
-    const rest = section.querySelector<SVGPathElement>("[data-thread-rest]")!;
-    const thread = section.querySelector<SVGPathElement>("[data-thread]")!;
-    const reveal = section.querySelector<SVGPathElement>("[data-thread-reveal]")!;
-    const stops = [...section.querySelectorAll<HTMLElement>("[data-stop]")];
-    drawBadges();
-
-    // Where along the thread each badge sits, and how far down the list the reading line must be
-    // to reach it. A row's second badge is reached halfway to the next row, so the thread sweeps
-    // across the row and then bends round.
-    let marks: { at: number; length: number }[] = [];
-    let total = 0;
-    const layout = () => {
-        const box = list.getBoundingClientRect();
-        const points = stops.map((stop) => {
-            const r = stop.querySelector(".n-badge")!.getBoundingClientRect();
-            return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top };
-        });
-        const oneColumn = points.every((p) => Math.abs(p.x - points[0].x) < 1);
-        const width = document.documentElement.clientWidth;
-
-        // Each leg between badges, as a shape the pen roughly follows: straight along a row (or
-        // down a single column), or a half-ellipse swinging out past the badges between rows.
-        const legs = points.slice(1).map((p, i) => {
-            const q = points[i];
-            if (oneColumn || Math.abs(p.y - q.y) < 1) return { bend: false, at: (u: number) => ({ x: lerp(q.x, p.x, u), y: lerp(q.y, p.y, u) }) };
-            const side = p.x > box.width / 2 ? 1 : -1;
-            const room = side > 0 ? width - box.left - p.x : box.left + p.x;
-            const rx = Math.min(64 * (0.8 + 0.45 * ((i * 0.618) % 1)), room - 16);
-            const [cy, ry] = [(p.y + q.y) / 2, (p.y - q.y) / 2];
-            return { bend: true, at: (u: number) => ({ x: q.x + side * rx * Math.cos(Math.PI * (u - 0.5)), y: cy + ry * Math.sin(Math.PI * (u - 0.5)) }) };
-        });
-
-        // The pen wanders off each shape and back: a few slow waves, sideways to the line,
-        // fading out at the badges so it always lands on them. Seeded by the leg, so it holds still.
-        const ink: { x: number; y: number }[] = [points[0]];
-        const badgeAt = [0];
-        legs.forEach((leg, i) => {
-            const amp = leg.bend ? 12 : 4.5;
-            const n = leg.bend ? 28 : 18;
-            for (let k = 1; k <= n; k++) {
-                const u = k / n;
-                const here = leg.at(u);
-                const ahead = leg.at(Math.min(1, u + 0.01));
-                const behind = leg.at(Math.max(0, u - 0.01));
-                const [tx, ty] = [ahead.x - behind.x, ahead.y - behind.y];
-                const t = Math.hypot(tx, ty) || 1;
-                const drift = amp * Math.sin(Math.PI * u) * (Math.sin(u * 5.1 + i * 2.3) * 0.7 + Math.sin(u * 13.7 + i * 0.9) * 0.3);
-                ink.push({ x: here.x - (ty / t) * drift, y: here.y + (tx / t) * drift });
-            }
-            badgeAt.push(ink.length - 1);
-        });
-
-        // A smooth stroke through the wandering points (Catmull-Rom as cubic Béziers).
-        const pt = (i: number) => ink[Math.max(0, Math.min(ink.length - 1, i))];
-        const curves = ink.slice(1).map((p1, j) => {
-            const [p0, p2, p3] = [pt(j - 1), pt(j + 2), ink[j]];
-            const c1 = { x: p3.x + (p1.x - p0.x) / 6, y: p3.y + (p1.y - p0.y) / 6 };
-            const c2 = { x: p1.x - (p2.x - p3.x) / 6, y: p1.y - (p2.y - p3.y) / 6 };
-            return `C${c1.x.toFixed(1)} ${c1.y.toFixed(1)} ${c2.x.toFixed(1)} ${c2.y.toFixed(1)} ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
-        });
-        const start = `M${ink[0].x} ${ink[0].y}`;
-        const lengths = badgeAt.map((n) => {
-            rest.setAttribute("d", start + curves.slice(0, n).join(""));
-            return rest.getTotalLength();
-        });
-        total = lengths.at(-1)!;
-        const line = start + curves.join("");
-        reveal.setAttribute("d", line);
-
-        // The ink: the line given a pen's width, pressing harder on the straights, thinning where
-        // the hand moves fast through a bend, with a slight wobble at the edge.
-        const bendAt = (len: number) => {
-            const leg = lengths.findIndex((l) => l >= len) - 1;
-            if (leg < 0 || !legs[leg].bend) return 0;
-            return Math.sin(Math.PI * clamp((len - lengths[leg]) / (lengths[leg + 1] - lengths[leg])));
-        };
-        const left: string[] = [];
-        const right: string[] = [];
-        for (let len = 0; len <= total; len += 3) {
-            const a = rest.getPointAtLength(Math.max(0, len - 1));
-            const b = rest.getPointAtLength(Math.min(total, len + 1));
-            const t = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-            const [nx, ny] = [-(b.y - a.y) / t, (b.x - a.x) / t];
-            const c = rest.getPointAtLength(len);
-            const w = (1.35 + 0.35 * Math.sin(len / 110) + 0.12 * Math.sin(len / 9.3) + 0.08 * Math.sin(len / 4.1)) * (1 - 0.45 * bendAt(len));
-            left.push(`${(c.x + nx * w).toFixed(1)} ${(c.y + ny * w).toFixed(1)}`);
-            right.push(`${(c.x - nx * w).toFixed(1)} ${(c.y - ny * w).toFixed(1)}`);
-        }
-        thread.setAttribute("d", `M${left.join("L")}L${right.reverse().join("L")}Z`);
-        rest.setAttribute("d", line);
-        const mask = reveal.parentElement!;
-        for (const [k, v] of Object.entries({ x: -200, y: -200, width: box.width + 400, height: box.height + 400 })) mask.setAttribute(k, String(v));
-        marks = points.map((p, i) => {
-            const acrossRow = i > 0 && Math.abs(p.y - points[i - 1].y) < 1;
-            const below = points.slice(i + 1).find((q) => q.y > p.y + 1);
-            return { at: acrossRow ? (p.y + (below?.y ?? p.y + 240)) / 2 : p.y, length: lengths[i] };
-        });
-        reveal.style.strokeDasharray = `${total} ${total}`;
-    };
-    layout();
-    document.fonts.ready.then(layout);
-    new ResizeObserver(layout).observe(list);
-
-    return {
-        el: section,
-        update() {
-            const line = innerHeight * 0.6 - list.getBoundingClientRect().top;
-            let drawn = total;
-            if (motionEnabled()) {
-                const next = marks.findIndex((m) => m.at > line);
-                if (next === 0) drawn = 0;
-                else if (next > 0) {
-                    const [a, b] = [marks[next - 1], marks[next]];
-                    drawn = lerp(a.length, b.length, (line - a.at) / (b.at - a.at));
-                }
-            }
-            reveal.style.strokeDashoffset = String(total - drawn);
-            stops.forEach((stop, i) => stop.classList.toggle("on", drawn >= marks[i].length - 0.5));
-        },
-    };
-}
-
 /* -------------------------------------------------------------- general */
 
 function fitText(el: HTMLElement) {
@@ -576,7 +423,6 @@ export function initNext() {
     document.querySelectorAll<HTMLElement>("[data-statement]").forEach((s) => scenes.push(statementScene(s)));
     document.querySelectorAll<HTMLElement>("[data-product]").forEach((s) => scenes.push(productScene(s)));
     document.querySelectorAll<HTMLElement>("[data-photos]").forEach((s) => scenes.push(photoScene(s)));
-    document.querySelectorAll<HTMLElement>("[data-path]").forEach((s) => scenes.push(pathScene(s)));
     document.querySelectorAll<HTMLElement>("[data-fit]").forEach(fitText);
     reveals();
     copyButtons();

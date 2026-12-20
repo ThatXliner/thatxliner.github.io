@@ -19,11 +19,10 @@ import { getAllRepositories, getForkedRepositories, getGitHubStats } from "../li
 import { getTotalDownloads } from "../lib/pypi";
 import { instruments, streaming, getReleases } from "../data/music";
 import { resume } from "../data/resume";
-import { stops, alongTheWay } from "../data/story";
 import { shipped } from "../data/apps";
 import { libraries, tools, other } from "../data/libraries";
 import SkillGrid from "../components/SkillGrid.astro";
-import aboutPortrait from "../assets/about-portrait.jpg";
+import PathWorlds from "../components/PathWorlds.astro";
 import homewardSky from "../assets/next/homeward-sky.jpg";
 import { serifOutline } from "../data/serif-outline";
 import { bodies, lenses } from "../lib/gear/catalog";
@@ -470,61 +469,13 @@ const recognition: { title: string; rows: Recognition[] }[] = [
             <PlayablePiano />
         </section>
 
-        <section class="n-path" id="path" data-path aria-labelledby="path-title">
-            <div class="n-wrap">
-                <header class="n-path-head">
-                    <div class="n-path-portrait" data-in>
-                        <Image src={aboutPortrait} alt="Bryan Hu, smiling, in a black hoodie" widths={[480, 800, 1100]} sizes="(max-width: 760px) 70vw, 30vw" format="webp" loading="lazy" />
-                    </div>
-                    <div>
-                        <h2 class="n-h2" id="path-title" data-in><span>How I</span> <span class="mute">got here.</span></h2>
-                        <p class="n-path-lede" data-in style="--d:80ms">Music, software, and learning to build with other people.</p>
-                    </div>
-                </header>
-
-                <ol class="n-stops" data-stops>
-                    <svg class="n-thread" aria-hidden="true">
-                        <mask id="n-thread-reveal" maskUnits="userSpaceOnUse"><path data-thread-reveal /></mask>
-                        <path data-thread-rest />
-                        <path data-thread mask="url(#n-thread-reveal)" />
-                    </svg>
-                    {
-                        stops.map((stop, i) => {
-                            // Two stops a row, and every other row runs back the other way, so the thread snakes.
-                            // Right-hand stops keep their badge on the outside, where the thread bends round.
-                            const row = Math.floor(i / 2);
-                            const col = row % 2 ? 2 - (i % 2) : 1 + (i % 2);
-                            return (
-                                <li class={col === 2 ? "n-stop n-stop-flip" : "n-stop"} data-stop style={`--row:${row + 1};--col:${col}`}>
-                                    <p class="n-stop-year">{stop.year}</p>
-                                    <div class="n-badge" aria-hidden="true">
-                                        <canvas data-badge={stop.icon} data-tone="rest"></canvas>
-                                        <canvas data-badge={stop.icon} data-tone="lit"></canvas>
-                                    </div>
-                                    <div class="n-stop-body">
-                                        <h3>{stop.title}</h3>
-                                        <p>{stop.body}</p>
-                                        {stop.awards.length > 0 && <ul class="n-stop-awards">{stop.awards.map((award) => <li>{award}</li>)}</ul>}
-                                        {stop.team && <a class="n-stop-awards n-stop-team" href="#receipts">With FRC Team 3256 · {resume.frcAwards.length} team awards <span aria-hidden="true">↓</span></a>}
-                                        {stop.link && <a class="n-link" href={stop.link}>{stop.linkText} <span aria-hidden="true">→</span></a>}
-                                    </div>
-                                </li>
-                            );
-                        })
-                    }
-                </ol>
-
-                <footer class="n-path-foot" data-in>
-                    <p class="mute">Along the way</p>
-                    <ul>{alongTheWay.map((item) => <li>{item}</li>)}</ul>
-                </footer>
-            </div>
-        </section>
+        <PathWorlds />
 
         <section class="n-ledger" id="receipts" aria-labelledby="receipts-title">
             <div class="n-wrap">
                 <div class="n-ledger-skills">
                     <h2 class="n-h2" id="receipts-title" data-in><span>The</span> <span class="mute">receipts.</span></h2>
+                    <a class="n-pill n-ledger-resume" href="/resume.pdf" download="BryanHu_Resume.pdf" data-in style="--d:40ms">Download my résumé <span aria-hidden="true">↓</span><small>PDF</small></a>
                     <div class="n-skills" data-in style="--d:80ms"><SkillGrid /></div>
                 </div>
                 <div class="n-ledger-list">

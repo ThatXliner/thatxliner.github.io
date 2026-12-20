@@ -48,6 +48,7 @@ const blacks = whites.flatMap((note, i) => ([0, 2, 5, 7, 9].includes(note % 12) 
 
 <script>
     import { lifetime, motionEnabled } from "../lib/motion";
+    import { close, strike, wake } from "../lib/piano-tone";
 
     const piano = document.querySelector<HTMLElement>(".playable-piano");
     if (piano) {
@@ -59,49 +60,11 @@ const blacks = whites.flatMap((note, i) => ([0, 2, 5, 7, 9].includes(note % 12) 
         const scale = [...keys].sort((a, b) => Number(a.dataset.note) - Number(b.dataset.note));
         const shortcuts = ["a", "w", "s", "e", "d", "f", "t", "g", "y", "h", "u", "j", "k", "o", "l", "p", ";"];
 
-        let context: AudioContext | undefined;
-        let output: AudioNode | undefined;
-        const voices = new Map<HTMLButtonElement, GainNode>();
+        const voices = new Map<HTMLButtonElement, () => void>();
 
         function press(key: HTMLButtonElement) {
             if (voices.has(key)) return;
-            if (!context) {
-                context = new AudioContext();
-                const compressor = context.createDynamicsCompressor();
-                compressor.connect(context.destination);
-                output = compressor;
-            }
-            void context.resume();
-            const now = context.currentTime;
-            const frequency = 261.625565 * Math.pow(2, Number(key.dataset.note) / 12);
-            // The envelope is the string decaying. The damper is separate, so
-            // releasing a key can never make the level jump and click.
-            const envelope = context.createGain();
-            const damper = context.createGain();
-            envelope.connect(damper);
-            damper.connect(output!);
-            envelope.gain.setValueAtTime(0, now);
-            envelope.gain.linearRampToValueAtTime(0.17, now + 0.008);
-            envelope.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
-            [1, 2, 3, 4].forEach((partial, i) => {
-                const oscillator = context!.createOscillator();
-                const gain = context!.createGain();
-                oscillator.type = "sine";
-                oscillator.frequency.value = frequency * partial;
-                gain.gain.value = [1, 0.3, 0.12, 0.04][i];
-                oscillator.connect(gain);
-                gain.connect(envelope);
-                oscillator.start(now);
-                oscillator.stop(now + 2.7);
-                oscillator.onended = () => {
-                    oscillator.disconnect();
-                    gain.disconnect();
-                    if (i === 3) {
-                        envelope.disconnect();
-                        damper.disconnect();
-                    }
-                };
-            });
+            const damper = strike(Number(key.dataset.note));
             voices.set(key, damper);
             key.classList.add("is-down");
             emit(key);
@@ -109,9 +72,9 @@ const blacks = whites.flatMap((note, i) => ([0, 2, 5, 7, 9].includes(note % 12) 
 
         function release(key: HTMLButtonElement) {
             const damper = voices.get(key);
-            if (!damper || !context) return;
+            if (!damper) return;
             voices.delete(key);
-            damper.gain.setTargetAtTime(0, context.currentTime, 0.09);
+            damper();
             key.classList.remove("is-down");
         }
 
@@ -187,7 +150,7 @@ const blacks = whites.flatMap((note, i) => ([0, 2, 5, 7, 9].includes(note % 12) 
             const key = held.get(event.pointerId);
             if (!key) return;
             // Touch activation may arrive on release rather than pointerdown.
-            if (event.type === "pointerup") void context?.resume();
+            if (event.type === "pointerup") wake();
             held.delete(event.pointerId);
             release(key);
         };
@@ -291,7 +254,7 @@ const blacks = whites.flatMap((note, i) => ([0, 2, 5, 7, 9].includes(note % 12) 
         window.addEventListener("blur", releaseAll, { signal });
         signal.addEventListener("abort", () => {
             releaseAll();
-            void context?.close();
+            close();
         });
 
         keys.forEach((key) => {

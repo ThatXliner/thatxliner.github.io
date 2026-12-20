@@ -1,0 +1,264 @@
+---
+import { getImage } from "astro:assets";
+import type { ImageMetadata } from "astro";
+import TromboneDrawing from "./TromboneDrawing.astro";
+import Keys from "./PianoKeys.astro";
+import { stops, type StopIcon } from "../data/story";
+import { photographs } from "../data/photography";
+import { resume } from "../data/resume";
+import billionBrowse from "../assets/products/billion-browse.png";
+import billionFeed from "../assets/products/billion-feed.png";
+import payload from "../assets/slide/payload.webp";
+import ball from "../assets/slide/ball.webp";
+import tablet from "../assets/path/vcassist-tablet.webp";
+import firstApp from "../assets/path/vcassist-2020.webp";
+import clubSite from "../assets/path/vcsd-site.webp";
+import clubPhoto from "../assets/path/vcsd-club.webp";
+import portrait from "../assets/path/portrait.webp";
+import "../styles/path-worlds.css";
+
+const web = async (src: ImageMetadata, width: number) => (await getImage({ src, width, format: "webp" })).src;
+const photo = (title: string) => photographs.find((p) => p.title === title)!.image;
+
+/** -2 is far and soft, 2 is near and soft, 0 is in focus. Depth also sets parallax and travel. */
+type Depth = -2 | -1 | 0 | 1 | 2;
+/** What floats: a picture in some frame, a word set in type, or a card of monospaced lines. */
+type Look =
+    | { kind: "img"; src: string; frame: "cutout" | "shot" | "print" | "cover" }
+    | { kind: "token"; text: string; face: "mono" | "serif" }
+    | { kind: "card"; lines: string[] }
+    | { kind: "trombone" };
+interface Floater { look: Look; x: number; y: number; w: number; r: number; z: Depth }
+/** A line typed into a terminal: what you typed, or what came back. */
+interface Line { said: "in" | "out"; text: string }
+type Hero =
+    | { kind: "keys"; octaves: number }
+    | { kind: "terminal"; title: string; lines: Line[] }
+    | { kind: "cutout"; src: string; alt: string }
+    | { kind: "window"; src: string; alt: string; host: string }
+    | { kind: "phones"; back: string; front: string };
+interface World {
+    colour: string;
+    hero: Hero;
+    /** Width as a share of the screen's short side, and where its centre sits across. */
+    heroSize: { w: number; x: number };
+    floaters: Floater[];
+}
+
+const mono = (text: string, x: number, y: number, z: Depth, r = 0): Floater => ({ look: { kind: "token", text, face: "mono" }, x, y, w: 0, r, z });
+const serif = (text: string, x: number, y: number, z: Depth, r = 0): Floater => ({ look: { kind: "token", text, face: "serif" }, x, y, w: 0, r, z });
+
+const worlds: Record<StopIcon, World> = {
+    music: {
+        colour: "#5c2b57",
+        hero: { kind: "keys", octaves: 2 },
+        heroSize: { w: 84, x: 63 },
+        floaters: [
+            serif("♪", 44, 18, -2, -12),
+            serif("♫", 50, 82, 1, 10),
+            serif("𝄞", 92, 70, 2, 8),
+            { look: { kind: "trombone" }, x: 84, y: 22, w: 34, r: 16, z: -1 },
+            { look: { kind: "card", lines: ["Certificate of Merit", "Level 10 · Piano", "State Honors"] }, x: 74, y: 80, w: 22, r: -5, z: 1 },
+        ],
+    },
+    code: {
+        colour: "#1f5a37",
+        hero: {
+            kind: "terminal",
+            title: "hello.py",
+            lines: [
+                { said: "in", text: "cat hello.py" },
+                { said: "out", text: 'print("Hello, world!")' },
+                { said: "in", text: "python3 hello.py" },
+                { said: "out", text: "Hello, world!" },
+            ],
+        },
+        heroSize: { w: 66, x: 62 },
+        floaters: [
+            mono("print()", 42, 16, -2, -6),
+            mono("def", 82, 12, -2, 8),
+            mono("while True:", 90, 40, -1, 5),
+            mono("import random", 46, 78, 1, -4),
+            mono("{ }", 88, 78, 2, -10),
+            mono("#", 66, 9, -1, 12),
+        ],
+    },
+    school: {
+        colour: "#3f35b5",
+        hero: { kind: "cutout", src: await web(tablet, 1300), alt: "The VC Assist dashboard on an iPad: today’s date, grades for five classes, and a 4.71 GPA" },
+        heroSize: { w: 74, x: 62 },
+        floaters: [
+            { look: { kind: "img", src: await web(firstApp, 340), frame: "shot" }, x: 88, y: 66, w: 17, r: 8, z: 1 },
+            serif("4.71", 44, 16, -2, -6),
+            mono("98.64%", 86, 13, -1, 6),
+            mono("GET /grades", 46, 80, 1, -5),
+        ],
+    },
+    club: {
+        colour: "#a8461f",
+        hero: { kind: "window", src: await web(clubSite, 1400), alt: "The VCSD software development club’s website: Build real software.", host: "vcsdclub.org" },
+        heroSize: { w: 64, x: 58 },
+        floaters: [
+            { look: { kind: "img", src: await web(clubPhoto, 700), frame: "print" }, x: 86, y: 74, w: 26, r: 5, z: 1 },
+            { look: { kind: "card", lines: ["GET /mystery", "{", '  "title": "The Dog Breed Mystery",', '  "difficulty": "easy",', '  "totalClues": 3', "}"] }, x: 84, y: 18, w: 30, r: -4, z: -1 },
+            mono("200 OK", 44, 14, -2, 6),
+            mono("POST /submit", 40, 82, 2, -6),
+        ],
+    },
+    robot: {
+        colour: "#0d5a54",
+        hero: { kind: "cutout", src: await web(payload, 1400), alt: "A yellow game ball rising out of our robot’s intake" },
+        heroSize: { w: 66, x: 62 },
+        floaters: [
+            { look: { kind: "img", src: await web(photo("Fine Adjustment"), 380), frame: "print" }, x: 82, y: 14, w: 17, r: 8, z: -2 },
+            { look: { kind: "img", src: await web(ball, 240), frame: "cutout" }, x: 40, y: 13, w: 12, r: 40, z: -2 },
+            { look: { kind: "img", src: await web(ball, 280), frame: "cutout" }, x: 62, y: 11, w: 12, r: -70, z: -1 },
+            { look: { kind: "img", src: await web(ball, 420), frame: "cutout" }, x: 82, y: 80, w: 19, r: -25, z: 2 },
+            { look: { kind: "img", src: await web(ball, 260), frame: "cutout" }, x: 44, y: 78, w: 11, r: 160, z: 1 },
+        ],
+    },
+    app: {
+        colour: "#2a3fd0",
+        hero: { kind: "phones", back: await web(billionBrowse, 640), front: await web(billionFeed, 640) },
+        heroSize: { w: 44, x: 60 },
+        floaters: [
+            serif("3rd", 86, 20, -1, 6),
+            mono("H.R. 1", 44, 16, -2, -6),
+            mono("Executive Order", 88, 76, 1, 5),
+            mono("CA-19", 44, 80, 1, -4),
+        ],
+    },
+    flag: {
+        colour: "#8f1d2c",
+        hero: {
+            kind: "terminal",
+            title: "picoCTF 2026",
+            lines: [
+                { said: "in", text: "strings ./vault | grep pico" },
+                { said: "in", text: "echo $CIPHER | base64 -d" },
+                { said: "out", text: "picoCTF{••••••••••••}" },
+                { said: "in", text: "rank" },
+                { said: "out", text: "174th of 8,747" },
+            ],
+        },
+        heroSize: { w: 66, x: 62 },
+        floaters: [
+            mono("0xdeadbeef", 42, 15, -2, -6),
+            mono("XOR", 86, 12, -1, 8),
+            mono("%p %p %p", 90, 44, -2, -4),
+            mono("<script>", 44, 80, 1, 5),
+            mono("gdb", 88, 80, 2, -8),
+        ],
+    },
+};
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const me = await web(portrait, 1200);
+// The portrait opens the section, so the years count from the second world.
+const count = stops.length + 1;
+const robotAwards = resume.frcAwards.length;
+---
+
+<section class="w-path" id="path" data-worlds aria-labelledby="path-title" style={`--n:${count}`}>
+    <div class="w-stage" data-stage aria-roledescription="carousel">
+        <article class="w-world w-intro is-on" style="--bg:#b8702c;--hw:74vmin;--hx:64%" aria-roledescription="slide" aria-label={`01 of ${pad(count)}, me`} data-world>
+            <div class="w-field" aria-hidden="true" />
+            <div class="w-word" aria-hidden="true"><span data-word>STORY</span></div>
+            <div class="w-hero" data-hero>
+                <div class="w-hero-inner" data-hero-inner><img src={me} alt="Bryan Hu, smiling, in a black hoodie" /></div>
+            </div>
+            <div class="w-copy" data-words>
+                <p class="w-kicker w-line"><span>Bryan Hu</span></p>
+                <h2 class="w-title w-line" id="path-title"><span>How I got here.</span></h2>
+                <p class="w-body w-line"><span>Music, software, and learning to build with other people.</span></p>
+                <div class="w-actions w-line">
+                    <span>
+                        <button class="w-go" type="button" data-step="1">Scroll for my story so far <i aria-hidden="true">↓</i></button>
+                        <a class="w-skip" href="#receipts">Skip to my résumé <i aria-hidden="true">→</i></a>
+                    </span>
+                </div>
+            </div>
+        </article>
+        {
+            stops.map((stop, i) => {
+                const world = worlds[stop.icon];
+                const { hero } = world;
+                return (
+                    <article
+                        class="w-world"
+                        style={`--bg:${world.colour};--hw:${world.heroSize.w}vmin;--hx:${world.heroSize.x}%`}
+                        aria-roledescription="slide"
+                        aria-label={`${pad(i + 2)} of ${pad(count)}, ${stop.year}`}
+                        data-world>
+                        <div class="w-field" aria-hidden="true" />
+                        <div class="w-word" aria-hidden="true"><span data-word>{stop.year.slice(0, 4)}</span></div>
+                        {[world.floaters.filter((f) => f.z < 0), world.floaters.filter((f) => f.z >= 0)].map((layer, front) => (
+                            <>
+                                {front === 1 && (
+                                    <div class="w-hero" data-hero>
+                                        <div class="w-hero-inner" data-hero-inner>
+                                            {hero.kind === "keys" && <Keys octaves={hero.octaves} />}
+                                            {hero.kind === "terminal" && (
+                                                <div class="w-term">
+                                                    <div class="w-bar" aria-hidden="true"><i /><i /><i /><span>{hero.title}</span></div>
+                                                    <pre>{hero.lines.map((l) => (l.said === "in" ? <span class="w-in">{l.text}</span> : <span class="w-out">{l.text}</span>))}<span class="w-caret" aria-hidden="true" /></pre>
+                                                </div>
+                                            )}
+                                            {hero.kind === "cutout" && <img src={hero.src} alt={hero.alt} loading="lazy" />}
+                                            {hero.kind === "window" && (
+                                                <div class="w-win">
+                                                    <div class="w-bar" aria-hidden="true"><i /><i /><i /><span>{hero.host}</span></div>
+                                                    <img src={hero.src} alt={hero.alt} loading="lazy" />
+                                                </div>
+                                            )}
+                                            {hero.kind === "phones" && (
+                                                <div class="w-phones">
+                                                    <div class="w-phone w-phone-back"><img src={hero.back} alt="Billion: recent bills with plain-language titles" loading="lazy" /></div>
+                                                    <div class="w-phone w-phone-front"><img src={hero.front} alt="Billion: a bill summary with perspectives and sources" loading="lazy" /></div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                                <div class="w-layer" aria-hidden="true">
+                                    {layer.map((f) => (
+                                        <div class="w-float" data-float data-z={f.z} data-r={f.r} style={`left:${f.x}%;top:${f.y}%;${f.w ? `width:${f.w}vmin` : ""}`}>
+                                            <div>
+                                                {f.look.kind === "img" && <div class={`w-${f.look.frame}`}><img src={f.look.src} alt="" loading="lazy" /></div>}
+                                                {f.look.kind === "token" && <span class={`w-token w-${f.look.face}`}>{f.look.text}</span>}
+                                                {f.look.kind === "card" && <pre class="w-card">{f.look.lines.join("\n")}</pre>}
+                                                {f.look.kind === "trombone" && <div class="w-trombone"><TromboneDrawing class="w-trombone-drawing" /></div>}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </>
+                        ))}
+                        <div class="w-copy" data-words>
+                            <p class="w-kicker w-line"><span>How I got here&nbsp;·&nbsp;{stop.year}</span></p>
+                            <h2 class="w-title w-line"><span>{stop.title}</span></h2>
+                            <p class="w-body w-line"><span>{stop.body}</span></p>
+                            {stop.awards.map((a) => <p class="w-award w-line"><span>{a}</span></p>)}
+                            {stop.team && <p class="w-award w-line"><span><a href="#receipts">With FRC Team 3256 · {robotAwards} team awards <i aria-hidden="true">↓</i></a></span></p>}
+                            {stop.link && <p class="w-more w-line"><span><a href={stop.link}>{stop.linkText} <i aria-hidden="true">→</i></a></span></p>}
+                        </div>
+                    </article>
+                );
+            })
+        }
+        <nav class="w-rail" aria-label="Years">
+            <button class="w-arrow" type="button" data-step="-1" aria-label="Previous year">←</button>
+            <ol>
+                {stops.map((stop, i) => (
+                    <li><button type="button" data-goto={i + 1} aria-current="false" style={`--bg:${worlds[stop.icon].colour}`}>{stop.year.slice(0, 4)}</button></li>
+                ))}
+            </ol>
+            <button class="w-arrow" type="button" data-step="1" aria-label="Next year">→</button>
+        </nav>
+    </div>
+</section>
+
+<script>
+    import { mountWorlds } from "../lib/path-worlds";
+    document.querySelectorAll<HTMLElement>("[data-worlds]").forEach(mountWorlds);
+</script>

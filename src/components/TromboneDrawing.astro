@@ -1,0 +1,40 @@
+---
+/** The trombone, drawn. PlayableTrombone moves its slide; on its own it just sits there. */
+const { class: className = "trombone-drawing" } = Astro.props;
+---
+
+<svg viewBox="0 0 620 140" fill="none" aria-hidden="true" class={className}>
+    <defs>
+        <linearGradient id="trombone-brass" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="#8f612b" /><stop offset=".22" stop-color="#e9c778" /><stop offset=".44" stop-color="#fff1bc" /><stop offset=".65" stop-color="#d3a24e" /><stop offset="1" stop-color="#996628" /></linearGradient>
+        <linearGradient id="trombone-bell" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="#b9873e" /><stop offset=".3" stop-color="#f0d495" /><stop offset=".5" stop-color="#fff3c8" /><stop offset=".7" stop-color="#cf9d4d" /><stop offset="1" stop-color="#8d5e2a" /></linearGradient>
+    </defs>
+    <g stroke-linecap="round" stroke-linejoin="round">
+        <!-- The tuning bow sits behind the player; bell and hand slide face forward. -->
+        <path d="M165 86H44C8 86 8 43 44 43H156" stroke="#594328" stroke-width="9" />
+        <path d="M165 86H44C8 86 8 43 44 43H156" stroke="url(#trombone-brass)" stroke-width="6" />
+        <path d="M128 39C176 39 211 39 236 34C254 30 269 19 279 8L279 78C263 63 251 57 234 53C208 47 174 47 128 47Z" fill="url(#trombone-bell)" stroke="#73512d" stroke-width="1.5" />
+        <ellipse cx="279" cy="43" rx="7" ry="35" fill="#9e713a" stroke="#6b4c2c" stroke-width="1.5" />
+        <ellipse cx="280" cy="43" rx="3.5" ry="30" fill="#3e3023" />
+        <path d="M148 41Q247 44 271 17" stroke="#fff1bf" stroke-width="1.5" />
+        <path d="M83 47V81" stroke="#8f6b35" stroke-width="4" />
+        <circle cx="83" cy="65" r="7" fill="#d5b775" stroke="#73512d" stroke-width="1.3" />
+        <!-- Mouthpiece enters the upper slide tube; lower tube returns to the bell. -->
+        <path d="M95 101H352M129 123H352" stroke="#68717a" stroke-width="4" />
+        <path d="M95 100H352M129 122H352" stroke="#edf0f2" stroke-width="1.5" />
+        <path d="M152 123V93Q152 86 160 86H166" stroke="#73512d" stroke-width="6" />
+        <path d="M152 123V93Q152 86 160 86H166" stroke="#d6af66" stroke-width="3.5" />
+        <path d="M129 101V123" stroke="#b49763" stroke-width="4" />
+        <path d="M97 98H86L80 94H74V108H80L86 104H97Z" fill="#dce0e3" stroke="#68717a" stroke-width="1.2" />
+        <g class="trombone-slide">
+            <!-- A wider invisible hit area, so the slide is easy to grab. -->
+            <rect x="166" y="88" width="256" height="50" fill="transparent" stroke="none" />
+            <path d="M166 101H404Q415 101 415 112T404 123H166" stroke="#705431" stroke-width="6" />
+            <path d="M166 101H404Q415 101 415 112T404 123H166" stroke="url(#trombone-brass)" stroke-width="4" />
+            <path d="M173 100H402M173 122H402" stroke="#fff0b5" stroke-width=".8" />
+            <path d="M183 102V122" stroke="#967846" stroke-width="4" />
+            <path d="M183 103V121" stroke="#f2d498" stroke-width="1.5" />
+            <path d="M166 98V104M166 120V126M172 98V104M172 120V126" stroke="#8c744b" stroke-width="1.5" />
+            <path d="M401 127L406 132M400 132H410" stroke="#836f50" stroke-width="1.5" />
+        </g>
+    </g>
+</svg>
