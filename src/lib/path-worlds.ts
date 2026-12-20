@@ -42,7 +42,6 @@ export function mountWorlds(root: HTMLElement) {
     const still = !motionEnabled();
     const pointer = { x: 0, y: 0 };
     let shown = 0;
-    let tl: gsap.core.Timeline | null = null;
 
     for (const w of worlds) {
         gsap.set(w.hero, { xPercent: -50, yPercent: -50 });
@@ -94,7 +93,6 @@ export function mountWorlds(root: HTMLElement) {
 
     function go(i: number) {
         if (i === shown) return;
-        tl?.progress(1);
         const dir = Math.sign(i - shown);
         const from = worlds[shown];
         const to = worlds[i];
@@ -103,37 +101,53 @@ export function mountWorlds(root: HTMLElement) {
         parallax();
         if (still) return settle(i);
 
+        // A world still on screen is one this scroll is reversing out of: rewind it instead of starting over.
+        const returning = to.el.classList.contains("is-on");
+        // A transition still running underneath keeps going; this one lands on top of it.
         worlds.forEach((w) => gsap.set(w.el, { zIndex: 0 }));
-        gsap.set(from.el, { zIndex: 1 });
-        gsap.set(to.el, { zIndex: 2 });
+        gsap.set(from.el, { zIndex: returning ? 2 : 1 });
+        gsap.set(to.el, { zIndex: returning ? 1 : 2 });
         to.el.classList.add("is-on");
         to.el.inert = false;
         from.el.inert = true;
 
         const edge = dir > 0 ? "100%" : "0%";
         const travel = innerWidth;
-        tl = gsap.timeline({
-            defaults: { ease: EASE, duration: DUR },
+        // overwrite: "auto" hands any property an earlier transition is still moving over to this one,
+        // so a scroll that outruns a transition carries on from where things are instead of snapping.
+        const tl = gsap.timeline({
+            defaults: { ease: EASE, duration: DUR, overwrite: "auto" },
             onComplete() {
+                if (from === worlds[shown]) return;
                 from.el.classList.remove("is-on");
                 gsap.set([from.hero, from.word, ...from.floaters.map((f) => f.el)], { x: 0, opacity: 1, scale: 1 });
                 gsap.set(from.hero, { rotation: 0 });
                 gsap.set(from.lines, { yPercent: 0 });
-                tl = null;
             },
         });
+        const centre = (el: HTMLElement) => el.style.clipPath.match(/at ([^)]+)\)/)?.[1] ?? `${edge} 52%`;
 
-        tl.fromTo(to.el, { clipPath: `circle(0% at ${edge} 52%)` }, { clipPath: `circle(150% at ${edge} 52%)`, duration: DUR * 1.1 }, 0);
+        if (returning) {
+            tl.to(from.el, { clipPath: `circle(0% at ${centre(from.el)})`, duration: DUR * 0.9 }, 0);
+            tl.to(to.el, { clipPath: `circle(150% at ${centre(to.el)})` }, 0);
+        } else tl.fromTo(to.el, { clipPath: `circle(0% at ${edge} 52%)` }, { clipPath: `circle(150% at ${edge} 52%)`, duration: DUR * 1.1 }, 0);
 
         tl.to(from.hero, { x: -dir * travel * 0.38, rotation: -dir * 8, scale: 0.85 }, 0);
         tl.to(from.word, { x: -dir * travel * 0.2, opacity: 0 }, 0);
-        from.floaters.forEach((f) => tl!.to(f.el, { x: -dir * travel * (0.3 + (f.z + 2) * 0.12) }, 0));
+        from.floaters.forEach((f) => tl.to(f.el, { x: -dir * travel * (0.3 + (f.z + 2) * 0.12) }, 0));
         tl.to(from.lines, { yPercent: -110, duration: 0.6, ease: "power3.in", stagger: 0.03 }, 0);
 
+        if (returning) {
+            tl.to(to.hero, { x: 0, rotation: 0, scale: 1 }, 0.05);
+            tl.to(to.word, { x: 0, opacity: 1 }, 0.05);
+            to.floaters.forEach((f) => tl.to(f.el, { x: 0 }, 0.05));
+            tl.to(to.lines, { yPercent: 0, duration: 0.85, ease: "power3.out", stagger: 0.06 }, DUR * 0.35);
+            return;
+        }
         tl.fromTo(to.hero, { x: dir * travel * 0.45, rotation: dir * 14, scale: 0.8 }, { x: 0, rotation: 0, scale: 1, duration: DUR * 1.15 }, 0.08);
         tl.fromTo(to.word, { x: dir * travel * 0.3, opacity: 0 }, { x: 0, opacity: 1 }, 0.1);
         to.floaters.forEach((f, k) =>
-            tl!.fromTo(f.el, { x: dir * travel * (0.35 + (f.z + 2) * 0.14) }, { x: 0, duration: DUR * (1.05 + (f.z + 2) * 0.06) }, 0.1 + k * 0.03),
+            tl.fromTo(f.el, { x: dir * travel * (0.35 + (f.z + 2) * 0.14) }, { x: 0, duration: DUR * (1.05 + (f.z + 2) * 0.06) }, 0.1 + k * 0.03),
         );
         tl.fromTo(to.lines, { yPercent: 110 }, { yPercent: 0, duration: 0.85, ease: "power3.out", stagger: 0.06 }, DUR * 0.5);
         // A terminal types itself out once it has landed.
