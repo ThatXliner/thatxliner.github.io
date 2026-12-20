@@ -14,6 +14,7 @@ import tablet from "../assets/path/vcassist-tablet.webp";
 import firstApp from "../assets/path/vcassist-2020.webp";
 import clubSite from "../assets/path/vcsd-site.webp";
 import clubPhoto from "../assets/path/vcsd-club.webp";
+import portrait from "../assets/path/portrait.webp";
 import "../styles/path-worlds.css";
 
 const web = async (src: ImageMetadata, width: number) => (await getImage({ src, width, format: "webp" })).src;
@@ -152,21 +153,42 @@ const worlds: Record<StopIcon, World> = {
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
+const me = await web(portrait, 1200);
+// The portrait opens the section, so the years count from the second world.
+const count = stops.length + 1;
 const robotAwards = resume.frcAwards.length;
 ---
 
-<section class="w-path" id="path" data-worlds aria-labelledby="path-title" style={`--n:${stops.length}`}>
+<section class="w-path" id="path" data-worlds aria-labelledby="path-title" style={`--n:${count}`}>
     <div class="w-stage" data-stage aria-roledescription="carousel">
+        <article class="w-world w-intro is-on" style="--bg:#b8702c;--hw:74vmin;--hx:64%" aria-roledescription="slide" aria-label={`01 of ${pad(count)}, me`} data-world>
+            <div class="w-field" aria-hidden="true" />
+            <div class="w-word" aria-hidden="true"><span data-word>STORY</span></div>
+            <div class="w-hero" data-hero>
+                <div class="w-hero-inner" data-hero-inner><img src={me} alt="Bryan Hu, smiling, in a black hoodie" /></div>
+            </div>
+            <div class="w-copy" data-words>
+                <p class="w-kicker w-line"><span>Bryan Hu</span></p>
+                <h2 class="w-title w-line" id="path-title"><span>How I got here.</span></h2>
+                <p class="w-body w-line"><span>Music, software, and learning to build with other people.</span></p>
+                <div class="w-actions w-line">
+                    <span>
+                        <button class="w-go" type="button" data-step="1">Scroll for my story so far <i aria-hidden="true">↓</i></button>
+                        <a class="w-skip" href="#receipts">Skip to my résumé <i aria-hidden="true">→</i></a>
+                    </span>
+                </div>
+            </div>
+        </article>
         {
             stops.map((stop, i) => {
                 const world = worlds[stop.icon];
                 const { hero } = world;
                 return (
                     <article
-                        class:list={["w-world", { "is-on": i === 0 }]}
+                        class="w-world"
                         style={`--bg:${world.colour};--hw:${world.heroSize.w}vmin;--hx:${world.heroSize.x}%`}
                         aria-roledescription="slide"
-                        aria-label={`${pad(i + 1)} of ${pad(stops.length)}, ${stop.year}`}
+                        aria-label={`${pad(i + 2)} of ${pad(count)}, ${stop.year}`}
                         data-world>
                         <div class="w-field" aria-hidden="true" />
                         <div class="w-word" aria-hidden="true"><span data-word>{stop.year.slice(0, 4)}</span></div>
@@ -212,8 +234,8 @@ const robotAwards = resume.frcAwards.length;
                                 </div>
                             </>
                         ))}
-                        <div class="w-copy" data-copy>
-                            <p class="w-kicker w-line"><span>{i === 0 ? <span id="path-title">How I got here</span> : "How I got here"}&nbsp;·&nbsp;{stop.year}</span></p>
+                        <div class="w-copy" data-words>
+                            <p class="w-kicker w-line"><span>How I got here&nbsp;·&nbsp;{stop.year}</span></p>
                             <h2 class="w-title w-line"><span>{stop.title}</span></h2>
                             <p class="w-body w-line"><span>{stop.body}</span></p>
                             {stop.awards.map((a) => <p class="w-award w-line"><span>{a}</span></p>)}
@@ -228,7 +250,7 @@ const robotAwards = resume.frcAwards.length;
             <button class="w-arrow" type="button" data-step="-1" aria-label="Previous year">←</button>
             <ol>
                 {stops.map((stop, i) => (
-                    <li><button type="button" data-goto={i} aria-current={i === 0 ? "true" : "false"} style={`--bg:${worlds[stop.icon].colour}`}>{stop.year.slice(0, 4)}</button></li>
+                    <li><button type="button" data-goto={i + 1} aria-current="false" style={`--bg:${worlds[stop.icon].colour}`}>{stop.year.slice(0, 4)}</button></li>
                 ))}
             </ol>
             <button class="w-arrow" type="button" data-step="1" aria-label="Next year">→</button>

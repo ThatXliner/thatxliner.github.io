@@ -28,7 +28,7 @@ function readWorld(el: HTMLElement): World {
         hero: one("[data-hero]"),
         heroInner: one("[data-hero-inner]"),
         word: one("[data-word]"),
-        lines: [...el.querySelectorAll<HTMLElement>("[data-copy] .w-line > span")],
+        lines: [...el.querySelectorAll<HTMLElement>("[data-words] .w-line > span")],
         typed: [...el.querySelectorAll<HTMLElement>(".w-term pre > span")],
         floaters: [...el.querySelectorAll<HTMLElement>("[data-float]")].map((f) => ({ el: f, z: Number(f.dataset.z) })),
     };
@@ -38,6 +38,7 @@ export function mountWorlds(root: HTMLElement) {
     const stage = root.querySelector<HTMLElement>("[data-stage]")!;
     const worlds = [...root.querySelectorAll<HTMLElement>("[data-world]")].map(readWorld);
     const rail = [...root.querySelectorAll<HTMLButtonElement>("[data-goto]")];
+    const railNav = root.querySelector<HTMLElement>(".w-rail")!;
     const still = !motionEnabled();
     const pointer = { x: 0, y: 0 };
     let shown = 0;
@@ -74,8 +75,11 @@ export function mountWorlds(root: HTMLElement) {
         for (const f of w.floaters) f.el.style.translate = `${pointer.x * f.z * -28}px ${pointer.y * f.z * -20}px`;
     }
 
+    // The first world is the portrait, which has its own way in, so the years wait until the story starts.
     function mark(i: number) {
-        rail.forEach((b, j) => b.setAttribute("aria-current", String(j === i)));
+        rail.forEach((b) => b.setAttribute("aria-current", String(Number(b.dataset.goto) === i)));
+        root.classList.toggle("is-intro", i === 0);
+        railNav.inert = i === 0;
     }
 
     function settle(i: number) {
@@ -86,6 +90,7 @@ export function mountWorlds(root: HTMLElement) {
         });
     }
     settle(0);
+    mark(0);
 
     function go(i: number) {
         if (i === shown) return;
@@ -160,6 +165,16 @@ export function mountWorlds(root: HTMLElement) {
         scrollBy({ top: root.getBoundingClientRect().top + ((k + 0.5) / n) * span() });
     };
     rail.forEach((b) => b.addEventListener("click", () => scrollTo(Number(b.dataset.goto))));
+    // A link out of the section jumps, so a smooth scroll does not flick through every year on the way.
+    root.querySelectorAll<HTMLAnchorElement>("a[href^=\"#\"]").forEach((link) =>
+        link.addEventListener("click", (e) => {
+            const target = document.querySelector(link.hash);
+            if (!target) return;
+            e.preventDefault();
+            target.scrollIntoView({ behavior: "instant" });
+            history.pushState(null, "", link.hash);
+        }),
+    );
     root.querySelectorAll<HTMLElement>("[data-step]").forEach((b) => b.addEventListener("click", () => scrollTo(shown + Number(b.dataset.step))));
     addEventListener("keydown", (e) => {
         const r = stage.getBoundingClientRect();
