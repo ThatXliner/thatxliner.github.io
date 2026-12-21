@@ -3,11 +3,13 @@
 
 import type { World } from "./gl";
 import { WORLDS, isWorld, mountWorld, type WorldId } from "./mount";
+import { swapInLightTable } from "./table";
 
 export function initWorldHero() {
     const section = document.querySelector<HTMLElement>("[data-hero]");
     const asked = new URLSearchParams(location.search).get("hero");
     if (!section || !isWorld(asked)) return;
+    swapInLightTable();
 
     const stage = section.querySelector<HTMLElement>("[data-hero-world]")!;
     const pick = section.querySelector<HTMLElement>("[data-hero-pick]")!;
