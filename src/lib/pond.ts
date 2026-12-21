@@ -1002,10 +1002,12 @@ export async function startPond(canvas: HTMLCanvasElement, opts: { onFed?: () =>
     });
 
     let resizeTimer = 0;
-    addEventListener("resize", () => {
+    const onResize = () => {
         clearTimeout(resizeTimer);
         resizeTimer = window.setTimeout(resize, 120);
-    });
+    };
+    addEventListener("resize", onResize);
+    let live = true;
 
     resize();
 
@@ -1024,6 +1026,7 @@ export async function startPond(canvas: HTMLCanvasElement, opts: { onFed?: () =>
         render(0);
     } else {
         const loop = (now: number) => {
+            if (!live) return;
             if (!document.hidden) frame(now);
             else last = now;
             requestAnimationFrame(loop);
@@ -1032,6 +1035,10 @@ export async function startPond(canvas: HTMLCanvasElement, opts: { onFed?: () =>
     }
 
     return {
+        destroy() {
+            live = false;
+            removeEventListener("resize", onResize);
+        },
         setDusk(on: boolean) {
             duskTarget = on ? 1 : 0;
             if (reduced) { dusk = duskTarget; render(clock); }

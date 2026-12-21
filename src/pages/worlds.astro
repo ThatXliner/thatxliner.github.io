@@ -1,0 +1,239 @@
+---
+import { getImage } from "astro:assets";
+import Layout from "../layouts/Layout.astro";
+import { photographs } from "../data/photography";
+
+const byTitle = (title: string) => {
+    const photo = photographs.find((p) => p.title === title);
+    if (!photo) throw new Error(`No photograph titled ${title}`);
+    return photo;
+};
+const sized = (titles: string[], width: number) =>
+    Promise.all(titles.map(async (title) => ({ title, src: (await getImage({ src: byTitle(title).image, width, format: "webp" })).src })));
+
+const prints = await sized(["Homeward", "Rosewater", "Counterweight", "Under Pressure", "Gate in Fog"], 1600);
+const views = await sized(["Rosewater", "Gate in Fog", "Homeward", "Cypress Moon"], 2200);
+
+const worlds = [
+    { id: "window", label: "Window", hint: "Drag to wipe the glass" },
+    { id: "darkroom", label: "Darkroom", hint: "Stir the developer to bring the print up" },
+    { id: "sound", label: "Sound", hint: "Touch the water to play it" },
+    { id: "pond", label: "Pond", hint: "Tap the water to feed the ducks" },
+];
+const links = [
+    { label: "Apps", href: "/#work" },
+    { label: "Photographs", href: "/photography" },
+    { label: "My story", href: "/#path" },
+    { label: "Say hi", href: "/#contact" },
+];
+---
+
+<Layout title="Bryan Hu — Worlds" description="Four places to put your hands on: a fogged window, a darkroom tray, water that plays, and a pond.">
+    <main class="w" data-worlds data-prints={JSON.stringify(prints)} data-views={JSON.stringify(views)} data-list={JSON.stringify(worlds)}>
+        <div class="w-stage" data-stage></div>
+        <h1 class="sr-only">Bryan Hu</h1>
+        <p class="sr-only">I make things on screens and on film.</p>
+
+        <nav class="w-nav" aria-label="Site">
+            <a href="/">Bryan Hu</a>
+            <ul>{links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}</ul>
+        </nav>
+
+        <div class="w-foot">
+            <p class="w-hint" data-hint></p>
+            <div class="w-switch" role="tablist" aria-label="World">
+                {worlds.map((w) => <button type="button" role="tab" data-world={w.id} aria-selected="false">{w.label}</button>)}
+            </div>
+            <div class="w-actions" data-actions></div>
+        </div>
+    </main>
+</Layout>
+
+<style>
+    .w {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        background: #08080a;
+        color: #fff;
+        font-family: var(--font-sans), system-ui, sans-serif;
+        touch-action: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .w-stage,
+    .w-stage :global(canvas) {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+    }
+    .w-stage :global(canvas) {
+        cursor: pointer;
+        animation: w-in 700ms ease both;
+    }
+    @keyframes w-in {
+        from { opacity: 0; }
+    }
+    .w-nav,
+    .w-foot {
+        position: absolute;
+        left: 0;
+        right: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 20px clamp(16px, 3vw, 32px);
+        pointer-events: none;
+        font-size: 14px;
+        font-weight: 500;
+        text-shadow: 0 1px 14px rgb(0 0 0 / 0.5);
+    }
+    .w-nav { top: 0; }
+    .w-foot { bottom: 0; font-size: 13px; }
+    .w-nav ul {
+        display: flex;
+        gap: clamp(14px, 2.4vw, 28px);
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+    .w-nav a {
+        pointer-events: auto;
+        color: inherit;
+        text-decoration: none;
+        opacity: 0.92;
+    }
+    .w-nav a:hover { opacity: 1; text-decoration: underline; text-underline-offset: 4px; }
+    .w-hint {
+        flex: 1;
+        margin: 0;
+        opacity: 0.85;
+        transition: opacity 900ms ease;
+    }
+    .w-hint[data-done] { opacity: 0; }
+    .w-actions {
+        flex: 1;
+        display: flex;
+        justify-content: flex-end;
+        gap: 6px;
+    }
+    .w-switch,
+    .w-actions button {
+        pointer-events: auto;
+    }
+    .w-switch {
+        display: flex;
+        padding: 3px;
+        border-radius: 999px;
+        background: rgb(10 10 12 / 0.45);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+    }
+    .w-switch button,
+    .w-actions button {
+        appearance: none;
+        border: 0;
+        border-radius: 999px;
+        padding: 7px 14px;
+        font: inherit;
+        font-weight: 500;
+        color: rgb(255 255 255 / 0.75);
+        background: transparent;
+        cursor: pointer;
+        transition: background 200ms ease, color 200ms ease;
+    }
+    .w-switch button[aria-selected="true"] {
+        color: #0a0a0c;
+        background: rgb(255 255 255 / 0.92);
+    }
+    .w-actions button {
+        background: rgb(10 10 12 / 0.45);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+    }
+    .w-actions button[aria-pressed="true"] {
+        color: #0a0a0c;
+        background: rgb(255 255 255 / 0.92);
+    }
+    @media (max-width: 720px) {
+        .w-nav { flex-direction: column; align-items: flex-start; gap: 8px; }
+        .w-foot { flex-direction: column-reverse; align-items: stretch; gap: 10px; }
+        .w-switch { align-self: center; }
+        .w-hint { text-align: center; }
+        .w-actions { justify-content: center; }
+    }
+</style>
+
+<script>
+    import type { World, WorldContext } from "../lib/worlds/gl";
+    import type { Photo } from "../lib/worlds/darkroom";
+
+    const root = document.querySelector<HTMLElement>("[data-worlds]")!;
+    const stage = root.querySelector<HTMLElement>("[data-stage]")!;
+    const hint = root.querySelector<HTMLElement>("[data-hint]")!;
+    const actionsEl = root.querySelector<HTMLElement>("[data-actions]")!;
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>("[data-world]")];
+    const prints: Photo[] = JSON.parse(root.dataset.prints!);
+    const views: Photo[] = JSON.parse(root.dataset.views!);
+    const list: { id: string; hint: string }[] = JSON.parse(root.dataset.list!);
+
+    const style = getComputedStyle(document.documentElement);
+    const serif = style.getPropertyValue("--font-serif").trim() || "Georgia, serif";
+    const sans = style.getPropertyValue("--font-sans").trim() || "system-ui, sans-serif";
+    await Promise.all([document.fonts.load(`italic 500 200px ${serif}`), document.fonts.load(`400 24px ${sans}`)]).catch(() => {});
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "off";
+
+    let current: World | null = null;
+    let token = 0;
+
+    async function show(id: string) {
+        const mine = ++token;
+        current?.destroy();
+        current = null;
+        stage.replaceChildren();
+        actionsEl.replaceChildren();
+        for (const t of tabs) t.setAttribute("aria-selected", String(t.dataset.world === id));
+        hint.textContent = list.find((w) => w.id === id)?.hint ?? "";
+        hint.removeAttribute("data-done");
+        const url = new URL(location.href);
+        url.searchParams.set("world", id);
+        history.replaceState(null, "", url);
+
+        const canvas = document.createElement("canvas");
+        canvas.setAttribute("aria-hidden", "true");
+        stage.append(canvas);
+        let world: World | null = null;
+        if (id === "pond") {
+            const { startPond } = await import("../lib/pond");
+            const pond = await startPond(canvas, { onFed: () => hint.setAttribute("data-done", "") });
+            if (pond) {
+                let dusk = false;
+                world = { destroy: pond.destroy, actions: [{ label: "Dusk", run: () => { dusk = !dusk; pond.setDusk(dusk); }, pressed: () => dusk }] };
+            }
+        } else {
+            const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
+            if (!gl || !(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"))) return;
+            const ctx: WorldContext = { canvas, gl, vao: gl.createVertexArray()!, reduced, serif, sans, onInteract: () => hint.setAttribute("data-done", "") };
+            if (id === "darkroom") world = await (await import("../lib/worlds/darkroom")).startDarkroom(ctx, prints);
+            if (id === "window") world = await (await import("../lib/worlds/window")).startWindow(ctx, views);
+            if (id === "sound") world = await (await import("../lib/worlds/sound")).startSound(ctx);
+        }
+        if (mine !== token) { world?.destroy(); return; }
+        current = world;
+        for (const action of world?.actions ?? []) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.textContent = action.label;
+            const sync = () => action.pressed && b.setAttribute("aria-pressed", String(action.pressed()));
+            sync();
+            b.addEventListener("click", () => { action.run(); sync(); });
+            actionsEl.append(b);
+        }
+    }
+
+    for (const t of tabs) t.addEventListener("click", () => show(t.dataset.world!));
+    const start = new URLSearchParams(location.search).get("world");
+    show(list.some((w) => w.id === start) ? start! : list[0].id);
+</script>
