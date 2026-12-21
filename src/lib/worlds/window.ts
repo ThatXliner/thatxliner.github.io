@@ -10,7 +10,7 @@ const MAX_WIPES = 32;
 const FOG_FS = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
-uniform sampler2D uFog, uText; uniform vec2 uRes; uniform float uRegrow, uReveal, uInit;
+uniform sampler2D uFog, uText; uniform vec2 uRes; uniform float uRegrow, uReveal, uInit, uSqueegee;
 uniform vec4 uWipes[${MAX_WIPES}]; uniform float uWipeR[${MAX_WIPES}]; uniform int uWipeCount;
 float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0., 1.); return length(pa - ba * h); }
 void main() {
@@ -25,6 +25,7 @@ void main() {
     }
     float written = texture(uText, vUv).a * smoothstep(uReveal, uReveal - 60., px.x);
     f = min(f, 1. - written * .92);
+    f *= smoothstep(uSqueegee - 40., uSqueegee, px.y);
     o = vec4(f, 0., 0., 1.);
 }`;
 
@@ -47,9 +48,9 @@ void main() {
 const FS = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
-uniform sampler2D uPhoto, uFog, uDrops; uniform vec2 uRes; uniform vec4 uCover; uniform float uTime;
+uniform sampler2D uPhoto, uFog, uDrops; uniform vec2 uRes; uniform vec4 uCover; uniform float uTime, uZoom;
 ${NOISE}
-vec3 photo(vec2 uv, float lod) { return textureLod(uPhoto, uCover.xy + uv * uCover.zw, lod).rgb; }
+vec3 photo(vec2 uv, float lod) { uv = .5 + (uv - .5) / uZoom; return textureLod(uPhoto, uCover.xy + uv * uCover.zw, lod).rgb; }
 void main() {
     vec2 px = vec2(vUv.x, 1. - vUv.y) * uRes;
     vec2 uv = vec2(vUv.x, 1. - vUv.y);
@@ -111,6 +112,7 @@ export async function startWindow(ctx: WorldContext, photos: Photo[]): Promise<W
     let W = 0, H = 0;
     let fogA: Target | null = null, fogB: Target | null = null, dropsT: Target | null = null;
     let init = true;
+    let progress = 0;
     let reveal = 0;
     const drops: Drop[] = [];
     const wipes: number[] = [];
@@ -231,6 +233,9 @@ export async function startWindow(ctx: WorldContext, photos: Photo[]): Promise<W
         gl.uniform1f(fogProg.u("uRegrow"), dt / 22);
         gl.uniform1f(fogProg.u("uReveal"), reveal);
         gl.uniform1f(fogProg.u("uInit"), init ? 1 : 0);
+        const sweep = Math.min(1, progress / 0.6);
+        gl.uniform1f(fogProg.u("uSqueegee"), sweep > 0 ? sweep * (H + 80) : -100);
+        if (sweep > 0) for (let j = drops.length - 1; j >= 0; j--) if (drops[j].y < sweep * (H + 80)) drops.splice(j, 1);
         const n = Math.min(MAX_WIPES, wipes.length / 5);
         wipeArr.fill(0);
         for (let i = 0; i < n; i++) {
@@ -275,6 +280,7 @@ export async function startWindow(ctx: WorldContext, photos: Photo[]): Promise<W
         gl.uniform2f(prog.u("uRes"), W, H);
         gl.uniform4fv(prog.u("uCover"), cover());
         gl.uniform1f(prog.u("uTime"), t);
+        gl.uniform1f(prog.u("uZoom"), 1 + 0.08 * progress);
         pass(gl, vao, null);
     };
 
@@ -285,6 +291,7 @@ export async function startWindow(ctx: WorldContext, photos: Photo[]): Promise<W
     } else stop = loop(render);
 
     return {
+        setProgress(p: number) { progress = p; if (ctx.reduced) render(0.016, 0); },
         actions: [
             {
                 label: "Next view",

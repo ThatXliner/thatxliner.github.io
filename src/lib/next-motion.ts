@@ -138,6 +138,20 @@ function heroScene(section: HTMLElement): Scene {
 
     let lastP = -1;
     function update() {
+        const world = section.querySelector<HTMLElement>("[data-hero-world]");
+        if (section.dataset.world && world) {
+            // An interactive world stands in for the name card; it hears the scroll itself.
+            const p = animate ? pinProgress(section) : 0;
+            section.dispatchEvent(new CustomEvent("heroprogress", { detail: seg(p, 0.02, 0.6) }));
+            meta.style.opacity = String(1 - seg(p, 0, 0.08));
+            meta.style.visibility = p >= 0.08 ? "hidden" : "";
+            const t = seg(p, 0.62, 0.82);
+            intro.style.setProperty("--t", String(easeOut(t)));
+            intro.classList.toggle("on", t > 0);
+            world.style.opacity = String(1 - seg(p, 0.88, 1));
+            shade.style.opacity = String(seg(p, 0.55, 0.8) * (1 - seg(p, 0.9, 1)));
+            return;
+        }
         if (!ready) return;
         const p = animate ? pinProgress(section) : 0;
         const now = performance.now();
@@ -158,6 +172,7 @@ function heroScene(section: HTMLElement): Scene {
     }
 
     const start = () => {
+        if (section.dataset.world) return;
         resize();
         ready = true;
         exposedAt = performance.now() + 150;

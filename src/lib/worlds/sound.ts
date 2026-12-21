@@ -73,6 +73,7 @@ export async function startSound(ctx: WorldContext): Promise<World> {
     let rain = false;
     let rainClock = 0;
     let interacted = false;
+    let progress = 0;
 
     const resize = () => {
         const f = fit(canvas);
@@ -152,8 +153,8 @@ export async function startSound(ctx: WorldContext): Promise<World> {
 
     const render = (dt: number, t: number) => {
         rainClock -= dt;
-        if (rain && rainClock <= 0) {
-            rainClock = 0.35 + Math.random() * 0.9;
+        if ((rain || progress > 0.05) && rainClock <= 0) {
+            rainClock = progress > 0.05 ? 0.5 / (0.3 + progress * 4) * Math.random() + 0.04 : 0.35 + Math.random() * 0.9;
             noteAt(W * (0.08 + Math.random() * 0.84), H * (0.12 + Math.random() * 0.76), false);
         }
         sim.step();
@@ -185,6 +186,7 @@ export async function startSound(ctx: WorldContext): Promise<World> {
     if (ctx.reduced) canvas.addEventListener("pointerdown", () => render(0.016, 0));
 
     return {
+        setProgress(p: number) { progress = p; },
         actions: [{ label: "Rain", run: () => { rain = !rain; interacted = true; ctx.onInteract(); }, pressed: () => rain }],
         destroy() {
             stop();

@@ -210,16 +210,33 @@ export async function startDarkroom(ctx: WorldContext, photos: Photo[]): Promise
     };
 
     const inTray = (x: number, y: number) => x > tray[0] + 14 && x < tray[2] - 14 && y > tray[1] + 14 && y < tray[3] - 14;
+    const onRim = (x: number, y: number) => !inTray(x, y) && x > tray[0] - 30 && x < tray[2] + 30 && y > tray[1] - 30 && y < tray[3] + 30;
     let down = false;
     let lastMove = { x: 0, y: 0 };
+    // Tilt of the tray, -1..1 on each axis. Grabbing the rim lifts that side.
+    const tilt = { x: 0, y: 0, tx: 0, ty: 0 };
+    let grab: { x: number; y: number } | null = null;
+    let rocking = 0;
+    let progress = 0;
     const onDown = (e: PointerEvent) => {
         ctx.onInteract();
         down = true;
+        if (onRim(e.clientX, e.clientY)) {
+            grab = { x: e.clientX, y: e.clientY };
+            canvas.style.cursor = "grabbing";
+            return;
+        }
         if (!inTray(e.clientX, e.clientY)) return;
         sim.drop(e.clientX, e.clientY, 22, -0.8);
         touches.push(e.clientX, e.clientY, 160, 0.03);
     };
     const onMove = (e: PointerEvent) => {
+        if (grab) {
+            tilt.tx = Math.max(-1, Math.min(1, (e.clientX - grab.x) / (W * 0.12)));
+            tilt.ty = Math.max(-1, Math.min(1, (e.clientY - grab.y) / (H * 0.12)));
+            return;
+        }
+        canvas.style.cursor = onRim(e.clientX, e.clientY) ? "grab" : "";
         if (!inTray(e.clientX, e.clientY)) return;
         const d = Math.hypot(e.clientX - lastMove.x, e.clientY - lastMove.y);
         if (d < 14) return;
@@ -227,7 +244,10 @@ export async function startDarkroom(ctx: WorldContext, photos: Photo[]): Promise
         sim.drop(e.clientX, e.clientY, down ? 18 : 12, down ? -0.25 : 0.03);
         if (down) touches.push(e.clientX, e.clientY, 170, 0.012);
     };
-    const onUp = () => { down = false; };
+    const onUp = () => {
+        down = false;
+        if (grab) { grab = null; tilt.tx = 0; tilt.ty = 0; canvas.style.cursor = ""; }
+    };
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     addEventListener("pointerup", onUp);
@@ -236,9 +256,20 @@ export async function startDarkroom(ctx: WorldContext, photos: Photo[]): Promise
 
     const rock = () => {
         ctx.onInteract();
-        for (let i = 0; i < 12; i++) {
-            const y = tray[1] + 30 + ((tray[3] - tray[1] - 60) * i) / 11;
-            sim.drop(tray[0] + 24, y, 50, -0.6);
+        rocking = 2.6;
+    };
+
+    // Tipping the tray sends the developer to the low side: a line of push
+    // along the edge that just rose, as strong as the tilt was quick.
+    const slosh = (dx: number, dy: number) => {
+        const k = 4.5;
+        if (Math.abs(dx) > 0.002) {
+            const x = dx > 0 ? tray[0] + 26 : tray[2] - 26;
+            for (let i = 0; i < 10; i++) sim.drop(x, tray[1] + 30 + ((tray[3] - tray[1] - 60) * i) / 9, 46, -Math.min(0.5, Math.abs(dx) * k));
+        }
+        if (Math.abs(dy) > 0.002) {
+            const y = dy > 0 ? tray[1] + 26 : tray[3] - 26;
+            for (let i = 0; i < 10; i++) sim.drop(tray[0] + 30 + ((tray[2] - tray[0] - 60) * i) / 9, y, 46, -Math.min(0.5, Math.abs(dy) * k));
         }
     };
 
@@ -250,7 +281,23 @@ export async function startDarkroom(ctx: WorldContext, photos: Photo[]): Promise
 
     const touchArr = new Float32Array(MAX_TOUCH * 4);
     const render = (dt: number, t: number) => {
-        lights += (lightsTarget - lights) * Math.min(1, dt * 4);
+        if (rocking > 0) {
+            rocking = Math.max(0, rocking - dt);
+            const phase = (2.6 - rocking) * Math.PI * 2 / 1.3;
+            tilt.tx = Math.sin(phase) * 0.8 * Math.min(1, rocking);
+            tilt.ty = Math.sin(phase * 0.5) * 0.25 * Math.min(1, rocking);
+        }
+        const px0 = tilt.x, py0 = tilt.y;
+        tilt.x += (tilt.tx - tilt.x) * Math.min(1, dt * 7);
+        tilt.y += (tilt.ty - tilt.y) * Math.min(1, dt * 7);
+        slosh(tilt.x - px0, tilt.y - py0);
+        // Scrolling away finishes the print, turns the lights on and leans in to it.
+        const z = progress * progress * (3 - 2 * progress);
+        const zoom = 1 + z * Math.max(0, Math.min((W * 0.96) / (print[2] - print[0]), (H * 0.96) / (print[3] - print[1])) - 1);
+        const cx = (print[0] + print[2]) / 2, cy = (print[1] + print[3]) / 2;
+        canvas.style.transformOrigin = `${cx}px ${cy}px`;
+        canvas.style.transform = `perspective(1400px) rotateY(${tilt.x * 9}deg) rotateX(${-tilt.y * 9}deg) translate(${(W / 2 - cx) * z}px, ${(H / 2 - cy) * z}px) scale(${zoom})`;
+        lights += (Math.max(lightsTarget, z) - lights) * Math.min(1, dt * 4);
         if (swapping) {
             // Out to the right, then a fresh sheet in from the left.
             const speed = W * 1.6 * dt;
@@ -276,7 +323,7 @@ export async function startDarkroom(ctx: WorldContext, photos: Photo[]): Promise
         bindTex(gl, devProg, "uDev", 0, devA!.tex);
         bindTex(gl, devProg, "uHeight", 1, sim.texture);
         gl.uniform2f(devProg.u("uSize"), devA!.w, devA!.h);
-        gl.uniform1f(devProg.u("uRate"), ctx.reduced ? 2 : dt / 30);
+        gl.uniform1f(devProg.u("uRate"), ctx.reduced ? 2 : dt / 30 + progress * dt * 3);
         gl.uniform1f(devProg.u("uAgitate"), 0.06);
         gl.uniform1f(devProg.u("uReset"), reset ? 1 : 0);
         const n = Math.min(MAX_TOUCH, touches.length / 4);
@@ -313,6 +360,7 @@ export async function startDarkroom(ctx: WorldContext, photos: Photo[]): Promise
     } else stop = loop(render);
 
     return {
+        setProgress(p: number) { progress = p; if (ctx.reduced) render(0.016, 0); },
         actions: [
             { label: "Rock the tray", run: rock },
             { label: "Next print", run: next },
@@ -320,6 +368,7 @@ export async function startDarkroom(ctx: WorldContext, photos: Photo[]): Promise
         ],
         destroy() {
             stop();
+            canvas.style.transform = "";
             removeEventListener("pointerup", onUp);
             removeEventListener("resize", resize);
             sim.dispose();

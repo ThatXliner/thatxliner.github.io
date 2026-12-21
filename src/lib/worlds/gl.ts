@@ -196,7 +196,8 @@ float surfaceCurvature(vec2 uv) {
 `;
 
 export type WorldAction = { label: string; run: () => void; pressed?: () => boolean };
-export type World = { actions?: WorldAction[]; destroy: () => void };
+/** `setProgress` hears how far the page has scrolled through the hero, 0 to 1. */
+export type World = { actions?: WorldAction[]; setProgress?: (p: number) => void; destroy: () => void };
 
 export type WorldContext = {
     canvas: HTMLCanvasElement;
