@@ -8,6 +8,7 @@
 \usepackage{amssymb}
 \usepackage{multicol}
 \usepackage{xcolor}
+\usepackage{graphicx}
 
 \pagestyle{empty}
 \setlength{\parindent}{0pt}
@@ -34,7 +35,7 @@
 \noindent\colorbox{accent!8}{\makebox[\dimexpr\textwidth-2\fboxsep][c]{\strut\footnotesize
 \textbf{100K+ PyPI downloads}
 ~{\color{black!30}|}~
-\textbf{3$\times$ hackathon winner} --- \$3,5K earned
+\textbf{3$\times$ hackathon winner} --- \$3.6K earned
 ~{\color{black!30}|}~
 \textbf{144$\bigstar$ open-source project} --- featured on Hacker News
 }}
@@ -42,50 +43,49 @@
 \section{Award-Winning Projects}
 \begin{itemize}[leftmargin=1.35em,nosep,itemsep=3pt]
 \item \textbf{\href{https://github.com/EvanZhouDev/felt-1}{Felt-1}} --- \textbf{3rd Place, WeaveHacks 4} \enspace$|$\enspace \textbf{\$1K + TRMNL} \\
-\textbf{Built anchor-normalized neural similarity and contrastive scoring} for an isoneural converter spanning image, audio, and text; developed multimodal experiments and agent failover across 45 commits. \textit{TypeScript, Python}
+\textbf{Built anchor-normalized neural similarity and contrastive scoring} for an isoneural converter spanning image, audio, and text; developed multimodal experiments and agent failover. \textit{TypeScript, Python}
 
 \item \textbf{\href{https://github.com/superplanehq/superplane/pull/5094}{Planelets}} --- \textbf{1st Place, SuperPlane Hackathon} \enspace$|$\enspace \textbf{\$1,600} \\
 \textbf{Delivered a 1,600+ line Go plugin backend} with runtime manifest discovery, typed configuration, actions, webhook triggers, caching, and tests; also shipped SDKs in four languages. \textit{Go, TypeScript}
 
 \item \textbf{Zyma} --- \textbf{\$1,000 CodeForCause Winner} --- Shipped a client attendance platform in 12 hours with authentication and a reusable design system. \textit{Next.js, Supabase}
-\item \textbf{\href{https://github.com/billion-app/billion}{Billion} --- Founder \& CEO} \enspace$|$\enspace \textbf{3rd Place, Congressional App Challenge 2025} --- Built the content feed, scraping pipeline, and architecture. \textit{TypeScript, React Native}
 \end{itemize}
 
 \section{Open Source Reach}
 \begin{itemize}[leftmargin=1.35em,nosep,itemsep=2.5pt]
 \item \textbf{100,000+ cumulative PyPI downloads} --- Published and maintained \href{https://pypi.org/project/aioudp/}{aioudp}, \href{https://pypi.org/project/unmarkd/}{unmarkd}, \href{https://pypi.org/project/idae/}{idae}, \href{https://github.com/ThatXliner/pyt2}{pyt2}, \href{https://pypi.org/project/xclif/}{xclif}, and \href{https://pypi.org/project/git-worm/}{git-worm}.
 \item \textbf{\href{https://github.com/ThatXliner/rust-but-lisp}{rust-but-lisp} --- 144 GitHub stars, featured on Hacker News} --- Built a Lisp-to-Rust transpiler that emits compilable Rust.
-\item \textbf{\href{https://github.com/ThatXliner/patchwork-cli}{patchwork-cli}} --- Built an AST-native refactoring CLI for structural code edits using Rust and Tree-sitter, designed for agent-driven development workflows.
+\item \textbf{\href{https://github.com/ThatXliner/patchwork-cli}{patchwork-cli}} --- AST-native refactoring CLI for coding agents, in Rust and Tree-sitter.
 \end{itemize}
 
 \section{Leadership \& Engineering}
 \begin{itemize}[leftmargin=1.35em,nosep,itemsep=2.5pt]
-\item \textbf{\href{https://github.com/billion-app/billion}{Billion} --- Founder \& CEO} --- Founded and lead product and engineering for an award-winning AI-powered political information app.
-\item \textbf{FRC Team 3256} --- \textit{Programmer, 2023--2025} \\
-Implemented robot subsystems, 3D driver simulation, anti-tip controls, structured logging, and a Tauri scouting application; contributed to seven team awards including Creativity at World Championships.
-\item \textbf{\href{https://vcassist.org}{VC Assist} --- CEO} --- Lead a student-run nonprofit improving school infrastructure; built the full-stack platform and scraping systems, then directed a frontend rewrite for performance and usability.
-\item \textbf{\href{https://vcsdclub.org}{VCSD Club} --- Founder} --- Founded the school's software-development club, authored its curriculum, built its website, and shipped an interactive game that teaches REST APIs.
+\item \textbf{\href{https://github.com/billion-app/billion}{Billion} --- Founder \& CEO} \enspace$|$\enspace \textbf{3rd Place, Congressional App Challenge 2025} \\
+Lead a civic news app now on the \href{https://apps.apple.com/us/app/billion-news/id6761675243}{App Store}; authored 1,000+ of its 1,275 commits. Built scrapers that follow bills, floor votes, and federal court cases, push one alert per passed measure, and run an agent that repairs failing jobs before paging a human.
+\item \textbf{FRC Team 3256} --- \textit{Programmer, 2023--2025} --- Built robot subsystems, 3D driver simulation, anti-tip controls, logging, and a Tauri scouting app; part of seven team awards, including Creativity at Worlds.
+\item \textbf{\href{https://vcassist.org}{VC Assist} --- CEO} --- Lead a student nonprofit for school infrastructure; built its full-stack platform and scrapers, then led a frontend rewrite.
+\item \textbf{\href{https://bustrackr.valleychristianai.com/}{BusTrackr} --- Sole developer, Valley Christian Startup Incubator} --- Shipped a campus shuttle tracker (Expo app + web) that learns arrival estimates from camera sightings and rider reports instead of a timetable; runs a passkey-gated pilot.
+\item \textbf{\href{https://vcsdclub.org}{VCSD Club} --- Founder} --- Founded the school's software club; wrote its curriculum and a game that teaches REST APIs.
 \end{itemize}
 
 \section{Selected Engineering}
 \begin{itemize}[leftmargin=1.2em,nosep,itemsep=1.5pt]
-\item \textbf{\href{https://github.com/ThatXliner/Quillium}{Quillium}} --- AI-assisted nonlinear writing editor with revision history and annotations.
+\item \textbf{\href{https://quillium.bryanhu.com/}{Quillium}} --- Shipped cross-platform desktop writing app (30+ releases): Tauri/Rust + SvelteKit, Yjs live collaboration over a WebSocket relay, on-device semantic search, and an MCP server.
 \item \textbf{\href{https://github.com/ThatXliner/FADAIG}{FADAIG}} --- Arduino USB-HID Word Hunt solver combining trie search with hardware automation.
 \item \textbf{\href{https://github.com/ThatXliner/Hologram}{Hologram}} --- Keyboard-first macOS photography culling workspace with RAW/JPEG and EXIF support.
-\item \textbf{\href{https://github.com/ThatXliner/ljv}{LJV}} --- Real-time WebGL2 Lissajous music visualizer packaged as a Tauri desktop app.
 \end{itemize}
 
 \section{Skills}
 \textbf{Languages:} Python, TypeScript, JavaScript, Rust, Go, Java, C++ \\
-\textbf{Web:} React, Next.js, SvelteKit, Tailwind CSS \\
-\textbf{Systems \& Data:} Supabase, PostgreSQL, SQLite, Docker, GitHub Actions, WebGL, Tree-sitter, Playwright
+\textbf{Web:} React, Next.js, React Native, SvelteKit, Tailwind CSS\hfill\raisebox{-0.2in}[0pt][0pt]{\includegraphics[height=0.42in]{signature.pdf}} \\
+\textbf{Systems \& Data:} Tauri, Yjs, Supabase, PostgreSQL, SQLite, Docker, Tree-sitter
 
 \section{Additional Distinctions}
 \begin{itemize}[leftmargin=1.35em,nosep,itemsep=1pt]
 \item \textbf{USACO Silver} \enspace$|$\enspace \textbf{picoCTF 2026: 174th / 8,747} \enspace$|$\enspace \textbf{FRC: 7 team awards, 2024--2025}
 \item \textbf{Piano} (since 2017) --- CM Level 10, State Honors; USOMC Intermediate Baroque, 3rd Place \quad
 \textbf{Trombone} (since 2018) --- Folsom Jazz Festival, 2nd Place
-\item \textbf{Creative production} --- Composer; camera operator and live switcher; Final Cut Pro, Logic Pro, and Darktable
+\item \textbf{Photography} --- Creative Youth Awards 2026, Excellence Award; composer, camera operator, live switcher
 \end{itemize}
 
 \end{document}
