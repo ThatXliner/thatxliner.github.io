@@ -64,6 +64,8 @@ export interface Photograph {
     featured: boolean;
     /** Recognition this photograph received, shown in its caption. */
     award?: string;
+    /** Where the award's own page shows this photograph. */
+    awardUrl?: string;
     /** Reserved for future links to project-specific portfolios. */
     project?: string;
 }
@@ -76,6 +78,7 @@ export const photographs: Photograph[] = [
         camera: "Canon EOS 40D",
         featured: true,
         award: "Exceptional Award, Creative Youth Awards 2026",
+        awardUrl: "https://www.creativeyouthawards.org/2026/october-bryan-h",
         image: october,
     },
     {

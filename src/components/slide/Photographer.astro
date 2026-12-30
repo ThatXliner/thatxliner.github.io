@@ -32,7 +32,7 @@ const kit = [
         <div data-in="clip"><Image src={award.image} alt={award.alt} widths={[800, 1400, 2000]} sizes="(max-width: 1240px) 90vw, 1180px" loading="lazy" /></div>
         <figcaption class="s-caption" data-in>
             <span><b class="s-serif" style="font-size:1.6em">{award.title}</b>&nbsp; {award.camera.replace("Canon ", "")}, {award.date}</span>
-            <span>{award.award}</span>
+            <span>{award.awardUrl ? <a href={award.awardUrl}>{award.award} <span aria-hidden="true">↗</span></a> : award.award}</span>
         </figcaption>
     </figure>
 </section>
