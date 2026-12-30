@@ -75,7 +75,7 @@ export const photographs: Photograph[] = [
         date: "October 2025",
         camera: "Canon EOS 40D",
         featured: true,
-        award: "Excellence Award, Creative Youth Awards 2026",
+        award: "Exceptional Award, Creative Youth Awards 2026",
         image: october,
     },
     {
