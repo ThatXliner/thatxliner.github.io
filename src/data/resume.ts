@@ -15,6 +15,16 @@ export const resume = {
 
   awards: [
     {
+      label: "National Merit Scholarship — Semifinalist, class of 2027",
+      description: "Named a semifinalist on the strength of the PSAT/NMSQT",
+      url: "https://www.newsbeep.com/us-ca/458367/",
+    },
+    {
+      label: "Synopsys Championship 2026 — Honorable Mention, Physical Science",
+      description: "Synopsys Silicon Valley Science & Technology Championship: biodegradable chitosan-cellulose nanofiber filter media for medical masks, made by electrospinning",
+      url: "https://www.science-fair.org/database/project_awards.php?school_year=2526&schoolname=Valley+Christian+High+School",
+    },
+    {
       label: "USACO Silver — passed Bronze in 2023",
       description: "USA Computing Olympiad, competitive algorithmic programming",
       url: "https://usaco.org/",
@@ -30,7 +40,7 @@ export const resume = {
     {
       label: "Creativity Award — Daly Division (Champs)",
       year: 2025,
-      url: "https://www.thebluealliance.com/event/2025dal#awards",
+      url: "https://frc-events.firstinspires.org/2025/DALY/awards",
     },
     {
       label: "Excellence in Engineering — Contra Costa Regional",
