@@ -123,7 +123,7 @@ const galleryPhotos = await Promise.all(
                             <figcaption>
                                 <h2>{photo.title}</h2>
                                 <p class="t-caption">{photo.date} · {photo.camera}</p>
-                                {photo.award && <p class="t-caption award">{photo.award}</p>}
+                                {photo.award && <p class="t-caption award">{photo.awardUrl ? <a href={photo.awardUrl}>{photo.award} <span aria-hidden="true">↗</span></a> : photo.award}</p>}
                             </figcaption>
                         </figure>
                     ))
