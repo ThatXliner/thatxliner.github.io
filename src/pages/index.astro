@@ -155,7 +155,7 @@ const recognition: { title: string; rows: Recognition[] }[] = [
     {
         title: "Selected recognition",
         rows: [
-            { label: "Congressional App Challenge 2025", detail: "3rd place, CA-19" },
+            { label: "Congressional App Challenge 2025", detail: "3rd place, CA-19", url: "https://www.legistorm.com/stormfeed/view_rss/2577418/member/3154/title/rep-panetta-announces-student-winners-of-the-2025-congressional-app-challenge.html" },
             ...resume.awards.map((a) => {
                 const [label, detail] = a.label.split(" — ");
                 return { label, detail, url: a.url };
