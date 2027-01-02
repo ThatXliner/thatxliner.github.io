@@ -1,0 +1,160 @@
+---
+import Layout from "../layouts/Layout.astro";
+
+const links = [
+    { label: "Apps", href: "/#work" },
+    { label: "Photographs", href: "/photography" },
+    { label: "My story", href: "/#path" },
+    { label: "Say hi", href: "/#contact" },
+];
+---
+
+<Layout title="Bryan Hu — Pond" description="Bryan Hu's name at the bottom of a koi pond. Tap the water to feed the ducks.">
+    <main class="pond" data-pond-root>
+        <canvas class="pond-canvas" data-pond aria-hidden="true"></canvas>
+        <h1 class="sr-only">Bryan Hu</h1>
+        <p class="sr-only">I make things on screens and on film.</p>
+
+        <nav class="pond-nav" aria-label="Site">
+            <a class="pond-name" href="/">Bryan Hu</a>
+            <ul>
+                {links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+            </ul>
+        </nav>
+
+        <div class="pond-foot">
+            <p class="pond-hint" data-pond-hint>Tap the water to feed the ducks</p>
+            <div class="pond-mode" role="group" aria-label="Time of day">
+                <button type="button" data-mode="day" aria-pressed="true">Day</button>
+                <button type="button" data-mode="dusk" aria-pressed="false">Dusk</button>
+            </div>
+        </div>
+    </main>
+</Layout>
+
+<style>
+    .pond {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        background: #0b2a30;
+        font-family: var(--font-sans), system-ui, sans-serif;
+        color: #fff;
+        touch-action: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .pond-canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        cursor: pointer;
+    }
+    .pond-nav {
+        position: absolute;
+        inset: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 20px clamp(16px, 3vw, 32px);
+        pointer-events: none;
+        font-size: 14px;
+        font-weight: 500;
+        text-shadow: 0 1px 12px rgb(0 20 30 / 0.45);
+    }
+    .pond-nav ul {
+        display: flex;
+        gap: clamp(14px, 2.4vw, 28px);
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+    .pond-nav a {
+        pointer-events: auto;
+        color: inherit;
+        text-decoration: none;
+        opacity: 0.92;
+        transition: opacity 160ms ease;
+    }
+    .pond-nav a:hover {
+        opacity: 1;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
+    .pond-name {
+        letter-spacing: -0.01em;
+    }
+    .pond-foot {
+        position: absolute;
+        inset: auto 0 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 20px clamp(16px, 3vw, 32px);
+        pointer-events: none;
+        font-size: 13px;
+    }
+    .pond-hint {
+        margin: 0;
+        opacity: 0.85;
+        text-shadow: 0 1px 12px rgb(0 20 30 / 0.5);
+        transition: opacity 900ms ease;
+    }
+    .pond-hint[data-fed] {
+        opacity: 0;
+    }
+    .pond-mode {
+        pointer-events: auto;
+        display: flex;
+        padding: 3px;
+        border-radius: 999px;
+        background: rgb(0 20 28 / 0.35);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+    }
+    .pond-mode button {
+        appearance: none;
+        border: 0;
+        border-radius: 999px;
+        padding: 6px 14px;
+        font: inherit;
+        font-weight: 500;
+        color: rgb(255 255 255 / 0.75);
+        background: transparent;
+        cursor: pointer;
+        transition: background 200ms ease, color 200ms ease;
+    }
+    .pond-mode button[aria-pressed="true"] {
+        color: #0b2a30;
+        background: rgb(255 255 255 / 0.92);
+    }
+    @media (max-width: 560px) {
+        .pond-nav {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 8px;
+        }
+    }
+</style>
+
+<script>
+    import { startPond } from "../lib/pond";
+
+    const canvas = document.querySelector<HTMLCanvasElement>("[data-pond]")!;
+    const hint = document.querySelector<HTMLElement>("[data-pond-hint]")!;
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-mode]")];
+
+    const pond = await startPond(canvas, { onFed: () => hint.setAttribute("data-fed", "") });
+
+    for (const button of buttons) {
+        button.addEventListener("click", () => {
+            const dusk = button.dataset.mode === "dusk";
+            pond?.setDusk(dusk);
+            for (const b of buttons) b.setAttribute("aria-pressed", String(b === button));
+        });
+    }
+    if (new URLSearchParams(location.search).get("light") === "dusk") buttons[1].click();
+</script>

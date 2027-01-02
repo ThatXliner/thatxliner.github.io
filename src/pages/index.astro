@@ -35,6 +35,14 @@ const byTitle = (title: string) => {
 };
 
 const heroPhoto = byTitle("Rosewater");
+// Interactive hero candidates, picked with ?hero= while Bryan chooses one.
+const sizedPhotos = (titles: string[], width: number) =>
+    Promise.all(titles.map(async (title) => ({ title, src: (await getImage({ src: byTitle(title).image, width, format: "webp" })).src })));
+const worldPhotos = {
+    prints: await sizedPhotos(["Homeward", "Rosewater", "Counterweight", "Under Pressure", "Gate in Fog"], 1600),
+    views: await sizedPhotos(["Rosewater", "Gate in Fog", "Homeward", "Cypress Moon"], 2200),
+};
+
 const heroSources = await Promise.all(
     [1400, 2400].map(async (width) => (await getImage({ src: heroPhoto.image, width, format: "webp" })).src),
 );
@@ -42,6 +50,16 @@ const heroSources = await Promise.all(
 // Six, not ten: the strongest of Bryan's featured frames, the R7's keeper first.
 const track = ["Under Pressure", "Counterweight", "Under the Lamps", "Homeward", "Between Innings", "Off Balance"].map(byTitle);
 const photoCount = photographs.length;
+// Slides for the light table that replaces the strip when a world is in the hero.
+const slides = await Promise.all(
+    [...track, byTitle("Rosewater")].map(async (photo) => ({
+        title: photo.title,
+        alt: photo.alt,
+        meta: `${photo.camera.replace("Canon EOS ", "")} · ${photo.date}`,
+        ar: photo.image.width / photo.image.height,
+        src: (await getImage({ src: photo.image, width: 1400, format: "webp" })).src,
+    })),
+);
 // The sky between Homeward's two trees, cropped from the full-size original so it stays sharp this close.
 const closePhoto = (await getImage({ src: homewardSky, width: 1650, format: "webp" })).src;
 
@@ -184,8 +202,14 @@ const recognition: { title: string; rows: Recognition[] }[] = [
     <main id="top">
         <!-- The name is cut out of a black card with a photograph behind it. Scrolling
              falls through the stem of the H into the picture. -->
-        <section class="n-hero" data-hero aria-label="Bryan Hu">
+        <section class="n-hero" data-hero aria-label="Bryan Hu" data-world-photos={JSON.stringify(worldPhotos)}>
             <div class="n-sticky">
+                <div class="n-hero-world" data-hero-world></div>
+                <div class="n-hero-pick" data-hero-pick hidden>
+                    <div class="n-hero-pick-worlds" role="tablist" aria-label="Hero"></div>
+                    <p data-hero-pick-hint></p>
+                    <div class="n-hero-pick-actions" data-hero-pick-actions></div>
+                </div>
                 <canvas class="n-hero-canvas" data-hero-canvas data-src={heroSources[0]} data-src-large={heroSources[1]} aria-hidden="true"></canvas>
                 <h1 class="sr-only">Bryan Hu</h1>
                 <div class="n-hero-shade" data-hero-shade aria-hidden="true"></div>
@@ -424,6 +448,30 @@ const recognition: { title: string; rows: Recognition[] }[] = [
             </div>
         </section>
 
+        <section class="n-table" data-table hidden aria-labelledby="table-title">
+            <div class="n-table-head">
+                <h2 class="n-h2" id="table-title"><span>Look</span> <span class="mute">closer.</span></h2>
+                <p class="n-table-hint">Move the slides around. Put the loupe on one.</p>
+            </div>
+            <div class="n-table-glass" data-table-glass>
+                {
+                    slides.map((s, i) => (
+                        <figure class="n-slide" data-slide style={`--ar:${s.ar}`}>
+                            <span class="n-slide-brand" aria-hidden="true">Bryan Hu</span>
+                            <span class="n-slide-no" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+                            <img src={s.src} alt={s.alt} loading="lazy" decoding="async" draggable="false" />
+                            <figcaption><span>{s.title}</span><span>{s.meta}</span></figcaption>
+                        </figure>
+                    ))
+                }
+                <div class="n-loupe" data-loupe aria-hidden="true">
+                    <div class="n-loupe-view" data-loupe-view></div>
+                    <span class="n-loupe-mag">4×</span>
+                </div>
+            </div>
+            <p class="n-table-foot"><a href="/photography"><b>{photoCount}</b> photographs, all of them mine. <span>See every one →</span></a></p>
+        </section>
+
         <section class="n-music" id="music" aria-labelledby="music-title">
             <div class="n-wrap">
                 <h2 class="n-h2" id="music-title" data-in><span>I also</span> <span>make music.</span></h2>
@@ -524,6 +572,8 @@ const recognition: { title: string; rows: Recognition[] }[] = [
 <script>
     import { initNext } from "../lib/next-motion";
     import { initGear } from "../lib/next-gear";
+    import { initWorldHero } from "../lib/worlds/hero";
+    initWorldHero();
     initNext();
     initGear(document.querySelector<HTMLElement>("[data-gear-stage]")!, document.querySelector<HTMLElement>("[data-gear-kit]")!);
 </script>
