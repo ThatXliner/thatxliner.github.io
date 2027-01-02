@@ -39,6 +39,7 @@ import onTheArches from "@/assets/photography/on-the-arches.webp";
 import onTheTrail from "@/assets/photography/on-the-trail.webp";
 import oneFrondInLight from "@/assets/photography/one-frond-in-light.webp";
 import openArms from "@/assets/photography/open-arms.webp";
+import orion from "@/assets/photography/orion.jpg";
 import passingUnderTheMoon from "@/assets/photography/passing-under-the-moon.webp";
 import reach from "@/assets/photography/reach.webp";
 import roadToSunset from "@/assets/photography/road-to-sunset.webp";
@@ -80,6 +81,14 @@ export const photographs: Photograph[] = [
         award: "Exceptional Award, Creative Youth Awards 2026",
         awardUrl: "https://www.creativeyouthawards.org/2026/october-bryan-h",
         image: october,
+    },
+    {
+        title: "Orion",
+        alt: "The pink and blue glow of the Orion Nebula amid a field of stars",
+        date: "December 2026",
+        camera: "Canon EOS R7",
+        featured: true,
+        image: orion,
     },
     {
         title: "Counterweight",
