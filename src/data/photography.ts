@@ -19,6 +19,7 @@ import fallenCone from "@/assets/photography/fallen-cone.webp";
 import fallenLight from "@/assets/photography/fallen-light.webp";
 import findingAHold from "@/assets/photography/finding-a-hold.webp";
 import fineAdjustment from "@/assets/photography/fine-adjustment.webp";
+import orion from "@/assets/photography/orion.jpg";
 import firmament from "@/assets/photography/firmament.webp";
 import gateInFog from "@/assets/photography/gate-in-fog.webp";
 import ghostPlay from "@/assets/photography/ghost-play.webp";

@@ -1,0 +1,422 @@
+---
+import { Font } from "astro:assets";
+import { film } from "../data/film";
+import { resume } from "../data/resume";
+import { photographs } from "../data/photography";
+import { streaming, instruments } from "../data/music";
+
+const photo = (title: string) => photographs.find((item) => item.title === title)!;
+const prints = film.prints.map((p) => ({ ...p, ...photo(p.title) }));
+const orion = photo("Orion");
+const frame = (i: number) => `/v2/frames/wide/${String(i).padStart(4, "0")}.webp`;
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Bryan Hu</title>
+        <meta name="description" content="Bryan Hu builds apps, takes photographs and plays piano. A short film you scroll through." />
+        <link rel="icon" href="/favicon.svg" />
+        <link rel="preload" as="image" href={frame(0)} fetchpriority="high" />
+        <Font cssVariable="--font-sans" preload />
+        <Font cssVariable="--font-serif" preload />
+    </head>
+    <body>
+        <div class="stage" aria-hidden="true">
+            <img class="poster" src={frame(0)} alt="" />
+            <canvas id="film"></canvas>
+            <div class="vignette"></div>
+        </div>
+
+        <header>
+            <a href="/" class="name">Bryan Hu</a>
+            <nav aria-label="Elsewhere">
+                <a href="/thelist">All projects</a>
+                <a href="/photography">Photographs</a>
+                <a href="/resume.pdf" download>Résumé</a>
+            </nav>
+        </header>
+
+        <main id="beats" data-frames={film.frames}>
+            <section class="beat intro" data-from="0" data-to="52">
+                <h1>I build apps, take photographs <span>and play piano.</span></h1>
+                <p class="hint">Scroll to walk through it</p>
+            </section>
+            <section class="beat" data-from="56" data-to="98">
+                <h2>This is my Canon R7.</h2>
+                <p>Most of what follows started with it, or with a laptop well past midnight.</p>
+            </section>
+            <section class="beat center bright" data-from="108" data-to="160">
+                <h2>Open up.</h2>
+                <p>Photographs first.</p>
+            </section>
+            <section class="beat" data-from="166" data-to="174">
+                <h2>Photographs</h2>
+                <p>Six I would hang on a wall. The other {photographs.length - 6} are on the photography page.</p>
+            </section>
+            {
+                prints.map((p) => (
+                    <section class="beat caption" data-from={p.frame - 3} data-to={p.frame + 3}>
+                        <h3>{p.title}</h3>
+                        <p>
+                            {p.camera} · {p.date}
+                        </p>
+                        {p.award && <p class="award">{p.award}</p>}
+                    </section>
+                ))
+            }
+            <section class="beat" data-from="300" data-to="312">
+                <p class="more"><a href="/photography">See all {photographs.length} photographs →</a></p>
+            </section>
+            <section class="beat" data-from="318" data-to="356">
+                <h2>Software</h2>
+                <p>Things I built because I wanted them to exist.</p>
+            </section>
+            <section class="beat card" data-from="356" data-to="398">
+                <small>Civic technology · 2025</small>
+                <h2>Billion</h2>
+                <p>
+                    I built Billion to make Congress easier to follow. Pick a bill, read a plain-English summary, and compare two
+                    political perspectives with the original text.
+                </p>
+                <p class="award">3rd place · 2025 Congressional App Challenge (CA-19)</p>
+                <p class="links"><a href="/products/billion">The project →</a><a href="https://www.billion-news.app/">billion-news.app ↗</a></p>
+            </section>
+            <section class="beat card" data-from="406" data-to="446">
+                <small>Writing software</small>
+                <h2>Quillium</h2>
+                <p>
+                    I kept losing the better draft. I built Quillium so I could write a sentence three ways, leave notes on each
+                    version, and decide later.
+                </p>
+                <p class="links"><a href="/products/quillium">The project →</a><a href="https://quillium.bryanhu.com">Try it ↗</a></p>
+            </section>
+            <section class="beat card" data-from="454" data-to="486">
+                <h2>And the smaller ones</h2>
+                <p>Libraries, games, a Lisp that compiles to Rust.</p>
+                <p class="links"><a href="/thelist">Everything I've made →</a></p>
+            </section>
+            <section class="beat caption" data-from="512" data-to="540">
+                <h3>{orion.title}</h3>
+                <p>{orion.camera} · {orion.date}</p>
+            </section>
+            <section class="beat final" data-from="546" data-to="9999">
+                <h2>That's the short version.</h2>
+                <div class="columns">
+                    <div>
+                        <small>Experience</small>
+                        <ul>
+                            {
+                                resume.contributions.map((job) => (
+                                    <li>
+                                        <a href={job.url}>{job.name}</a> <span>{job.role}</span>
+                                    </li>
+                                ))
+                            }
+                        </ul>
+                    </div>
+                    <div>
+                        <small>Music</small>
+                        <ul>
+                            <li>Piano since {instruments[0].since}, trombone since {instruments[1].since}</li>
+                            <li><a href={streaming.spotify}>Spotify ↗</a> <a href={streaming.appleMusic}>Apple Music ↗</a></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <small>Say hi</small>
+                        <ul>
+                            <li><a href={`mailto:${resume.email}`}>{resume.email}</a></li>
+                            <li>
+                                <a href={`https://github.com/${resume.github}`}>GitHub ↗</a>
+                                <a href={`https://linkedin.com/in/${resume.linkedin}`}>LinkedIn ↗</a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <nav class="chapters" aria-label="Chapters">
+            {film.chapters.map((c) => <button data-frame={c.from}>{c.name}</button>)}
+            <div class="progress"><b></b></div>
+        </nav>
+
+        <div class="runway" aria-hidden="true"></div>
+
+        <script>
+            import { play } from "../lib/film";
+            play();
+        </script>
+
+        <style is:global>
+            :root {
+                color-scheme: dark;
+                --ink: #f4efe8;
+                --dim: rgba(244, 239, 232, 0.58);
+                --line: rgba(244, 239, 232, 0.18);
+                --warm: #e9c38f;
+            }
+            * {
+                box-sizing: border-box;
+                margin: 0;
+            }
+            html {
+                background: #050404;
+                scroll-behavior: auto;
+            }
+            body {
+                font-family: var(--font-sans);
+                color: var(--ink);
+                background: #050404;
+                -webkit-font-smoothing: antialiased;
+            }
+            a {
+                color: inherit;
+            }
+            .runway {
+                height: calc(var(--screens, 16) * 100lvh);
+            }
+            .stage {
+                position: fixed;
+                inset: 0;
+                overflow: hidden;
+            }
+            .stage canvas,
+            .stage .poster {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+            }
+            .stage .poster {
+                object-position: 63% 50%;
+            }
+            .vignette {
+                position: absolute;
+                inset: 0;
+                background:
+                    linear-gradient(90deg, rgba(5, 4, 4, 0.62), rgba(5, 4, 4, 0) 46%),
+                    linear-gradient(0deg, rgba(5, 4, 4, 0.7), rgba(5, 4, 4, 0) 26%);
+                pointer-events: none;
+            }
+            header {
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                display: flex;
+                justify-content: space-between;
+                align-items: baseline;
+                padding: 26px clamp(20px, 3.4vw, 48px);
+                z-index: 3;
+                font-size: 14px;
+            }
+            header .name {
+                font-weight: 600;
+                text-decoration: none;
+                letter-spacing: -0.01em;
+            }
+            header nav {
+                display: flex;
+                gap: 26px;
+            }
+            header nav a {
+                text-decoration: none;
+                color: var(--dim);
+                transition: color 0.2s;
+            }
+            header nav a:hover {
+                color: var(--ink);
+            }
+            #beats {
+                position: fixed;
+                inset: 0;
+                z-index: 2;
+                pointer-events: none;
+            }
+            .beat {
+                --o: 0;
+                position: absolute;
+                left: clamp(20px, 3.4vw, 48px);
+                bottom: clamp(110px, 16vh, 170px);
+                width: min(440px, calc(100vw - 40px));
+                opacity: var(--o);
+                transform: translateY(calc((1 - var(--o)) * 14px));
+                visibility: hidden;
+            }
+            .beat.on {
+                visibility: visible;
+                pointer-events: auto;
+            }
+            .beat h1 {
+                font-size: clamp(36px, 4.6vw, 68px);
+                line-height: 1.02;
+                font-weight: 600;
+                letter-spacing: -0.035em;
+            }
+            .beat h1 span,
+            .beat h2 + p,
+            .beat p {
+                color: var(--dim);
+            }
+            .beat h2 {
+                font-size: clamp(30px, 3.2vw, 46px);
+                font-weight: 600;
+                letter-spacing: -0.03em;
+                line-height: 1.05;
+                margin-bottom: 12px;
+            }
+            .beat h3 {
+                font-family: var(--font-serif);
+                font-style: italic;
+                font-weight: 500;
+                font-size: clamp(30px, 3vw, 42px);
+                letter-spacing: -0.01em;
+                margin-bottom: 6px;
+            }
+            .beat p {
+                font-size: 16px;
+                line-height: 1.5;
+            }
+            .beat small {
+                display: block;
+                font-size: 13px;
+                color: var(--dim);
+                margin-bottom: 10px;
+            }
+            .beat .award {
+                color: var(--warm);
+                margin-top: 8px;
+                font-size: 14px;
+            }
+            .beat .links {
+                display: flex;
+                gap: 22px;
+                margin-top: 18px;
+            }
+            .beat .links a,
+            .beat .more a {
+                color: var(--ink);
+                text-decoration: none;
+                border-bottom: 1px solid var(--line);
+                padding-bottom: 2px;
+                transition: border-color 0.2s;
+            }
+            .beat .links a:hover,
+            .beat .more a:hover {
+                border-color: var(--ink);
+            }
+            .beat.intro {
+                width: min(620px, calc(100vw - 40px));
+            }
+            .beat .hint {
+                margin-top: 22px;
+                font-size: 13px;
+            }
+            .beat.center {
+                left: 50%;
+                bottom: auto;
+                top: 50%;
+                text-align: center;
+                translate: -50% -50%;
+            }
+            .beat.bright h2,
+            .beat.bright p {
+                color: #17110b;
+            }
+            .beat.final {
+                width: calc(100vw - 2 * clamp(20px, 3.4vw, 48px));
+                max-width: 1080px;
+            }
+            .final .columns {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 32px;
+                margin-top: 26px;
+                padding-top: 22px;
+                border-top: 1px solid var(--line);
+            }
+            .final ul {
+                list-style: none;
+                padding: 0;
+                display: grid;
+                gap: 8px;
+                font-size: 15px;
+            }
+            .final li span {
+                color: var(--dim);
+            }
+            .final li a {
+                text-decoration: none;
+                margin-right: 14px;
+            }
+            .final li a:hover {
+                text-decoration: underline;
+            }
+            .chapters {
+                position: fixed;
+                left: clamp(20px, 3.4vw, 48px);
+                right: clamp(20px, 3.4vw, 48px);
+                bottom: 28px;
+                z-index: 3;
+                display: flex;
+                gap: clamp(14px, 2.6vw, 34px);
+                align-items: baseline;
+            }
+            .chapters button {
+                all: unset;
+                cursor: pointer;
+                font-size: 14px;
+                color: rgba(244, 239, 232, 0.36);
+                transition: color 0.35s;
+                white-space: nowrap;
+            }
+            .chapters button:hover,
+            .chapters button[aria-current="step"] {
+                color: var(--ink);
+            }
+            .chapters .progress {
+                position: absolute;
+                left: 0;
+                right: 0;
+                top: -16px;
+                height: 1px;
+                background: var(--line);
+            }
+            .chapters .progress b {
+                display: block;
+                height: 100%;
+                width: 100%;
+                background: var(--ink);
+                transform-origin: left;
+                transform: scaleX(var(--p, 0));
+            }
+            @media (max-width: 720px) {
+                header nav a:not(:last-child) {
+                    display: none;
+                }
+                .vignette {
+                    background: linear-gradient(0deg, rgba(5, 4, 4, 0.85), rgba(5, 4, 4, 0) 55%);
+                }
+                .chapters {
+                    overflow-x: auto;
+                    scrollbar-width: none;
+                }
+                .chapters .progress {
+                    top: auto;
+                    bottom: -12px;
+                }
+                .final .columns {
+                    grid-template-columns: 1fr;
+                    gap: 18px;
+                }
+                .beat.final {
+                    bottom: 80px;
+                }
+            }
+        </style>
+    </body>
+</html>
